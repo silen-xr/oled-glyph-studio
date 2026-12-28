@@ -93,6 +93,9 @@ apps/desktop          Tauri 2 薄壳（系统字体枚举 / 原生保存 / 读�
 
 - 问题与建议：[GitHub Issues](https://github.com/silen-xr/oled-glyph-studio/issues)
 - 邮箱：[desertvisionxr@outlook.com](mailto:desertvisionxr@outlook.com)
-- 飞书：扫码添加作者为好友（添加时备注来意）
+- 飞书话题群：扫码加入「OLED 取模」话题群（二维码永久有效，用法交流与反馈优先走群）
+- 飞书个人：扫码添加作者为好友（添加时备注来意）
 
-![飞书联系人二维码](docs/feishu-contact.png)
+| 飞书话题群 | 作者个人名片 |
+| --- | --- |
+| ![OLED 取模话题群二维码](docs/feishu-group.png) | ![飞书联系人二维码](docs/feishu-contact.png) |

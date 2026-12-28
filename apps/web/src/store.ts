@@ -53,6 +53,8 @@ export const useStudio = defineStore('studio', () => {
   const zoom = ref(18);
   const showGrid = ref(true);
   const showOutline = ref(false);
+  // 移动端页签（≤760px 时单面板显示）：charset / preview / params
+  const mobileTab = ref<'charset' | 'preview' | 'params'>('preview');
 
   // 导出
   const format = ref<ExportFormat>('c-stm32');
@@ -260,7 +262,7 @@ export const useStudio = defineStore('studio', () => {
     imageRaw, imageInvert, imageFit, imageMode, imageBitmap, setImage, clearImage,
     cellW, cellH, halfWidthAscii, offsetX, offsetY, scale, threshold,
     mode, bitOrder, polarity, packOpts,
-    zoom, showGrid, showOutline,
+    zoom, showGrid, showOutline, mobileTab,
     format, withIndex, bytesPerLine, arrayName, codeScope,
     currentGlyph, previewBitmap, currentBytesPerGlyph,
     togglePixel, clearEdit,

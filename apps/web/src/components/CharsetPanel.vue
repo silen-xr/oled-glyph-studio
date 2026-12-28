@@ -12,6 +12,12 @@ function isMissing(char: string): boolean {
   if (e.kind === 'webfont' || !e.source) return false;
   return !fontHasGlyph(e.source, char);
 }
+
+// 移动端点字符后直接跳预览页签
+function pick(i: number) {
+  studio.activeIndex = i;
+  if (window.matchMedia('(max-width: 760px)').matches) studio.mobileTab = 'preview';
+}
 </script>
 
 <template>
@@ -44,7 +50,7 @@ function isMissing(char: string): boolean {
             class="char-cell"
             :class="{ active: i === studio.activeIndex, missing: isMissing(c) }"
             :title="`U+${c.codePointAt(0)!.toString(16).toUpperCase().padStart(4,'0')}`"
-            @click="studio.activeIndex = i"
+            @click="pick(i)"
           >{{ c === ' ' ? '␣' : c }}</button>
         </div>
         <div class="hint-text" style="margin-top:10px">红点表示当前字体缺少该字形。</div>

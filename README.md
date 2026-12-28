@@ -1,6 +1,14 @@
 # OLED 取模台 · 流沙技术
 
+[![Build](https://github.com/silen-xr/oled-glyph-studio/actions/workflows/build.yml/badge.svg)](https://github.com/silen-xr/oled-glyph-studio/actions/workflows/build.yml)
+[![License: MIT](https://img.shields.io/github/license/silen-xr/oled-glyph-studio.svg)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/silen-xr/oled-glyph-studio.svg)](https://github.com/silen-xr/oled-glyph-studio/releases/latest)
+
 面向嵌入式 OLED / LCD 开发的字模取模工具。**一套取模引擎，三端共用**：HTML 网页、Windows 客户端、Linux 客户端输出逐位一致。白色主调，简洁工具风。
+
+[在线使用](https://silen-xr.github.io/oled-glyph-studio/) · [下载客户端](https://github.com/silen-xr/oled-glyph-studio/releases/latest) · [使用指南](https://my.feishu.cn/docx/BePBdULhUolKCrxTzjJcefqtnnh) · [问题反馈](https://github.com/silen-xr/oled-glyph-studio/issues)
+
+![主界面：预览即数据](docs/screenshot.png)
 
 ## 为什么不会再有取模 bug
 
@@ -19,6 +27,10 @@
 | **Linux** | 安装 CI 产出的 `*.deb` / `*.AppImage` |
 
 > HTML 端内置点阵字库：**方舟像素 12px / 10px、缝合像素 12px**（中文更全，合计四万余字符），离线可用；另提供 **MiSans（在线·小米）**、导入任意 TTF/OTF/TTC/WOFF，桌面端还可枚举系统字体。
+
+手机端（窄屏 ≤760px）自动切换为底部「字符 / 预览 / 参数」页签的单面板布局，触控目标与输入字号已按移动习惯放大：
+
+![移动端预览页签](docs/screenshot-mobile.png)
 
 ## 取模参数
 

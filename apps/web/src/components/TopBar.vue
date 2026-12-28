@@ -3,7 +3,13 @@ import { ref } from 'vue';
 import { useStudio } from '../store';
 import { fontRegistry, importFontFile } from '../fontService';
 import { loadImageFile } from '../imageService';
-import { isDesktop, loadSystemFonts, saveTextNative } from '../desktopBridge';
+import { isDesktop, loadSystemFonts, openExternal, saveTextNative } from '../desktopBridge';
+
+const HELP_URL = 'https://my.feishu.cn/docx/BePBdULhUolKCrxTzjJcefqtnnh';
+
+function openHelp() {
+  openExternal(HELP_URL).catch((err) => alert('打开使用帮助失败：' + (err as Error).message));
+}
 
 const studio = useStudio();
 const desktop = isDesktop();
@@ -63,6 +69,7 @@ async function loadSysFonts() {
       <span class="brand-name">流沙技术</span>
       <span class="brand-divider"></span>
       <span class="app-name">嵌入式OLED取模工具箱</span>
+      <button class="btn ghost sm help-btn" title="打开飞书使用说明文档" @click="openHelp">使用帮助</button>
     </div>
 
     <div class="topbar-spacer"></div>

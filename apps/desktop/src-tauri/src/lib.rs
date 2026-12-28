@@ -103,6 +103,24 @@ fn pick_save_path(app: tauri::AppHandle, default_name: String) -> Option<String>
         .map(|p| p.to_string())
 }
 
+/// 用系统默认浏览器打开外部链接（仅允许 http/https）。
+#[tauri::command]
+fn open_external(url: String) -> Result<(), String> {
+    if !(url.starts_with("https://") || url.starts_with("http://")) {
+        return Err("仅支持 http/https 链接".into());
+    }
+    #[cfg(target_os = "windows")]
+    let spawn = std::process::Command::new("rundll32")
+        .arg("url.dll,FileProtocolHandler")
+        .arg(&url)
+        .spawn();
+    #[cfg(target_os = "linux")]
+    let spawn = std::process::Command::new("xdg-open").arg(&url).spawn();
+    #[cfg(target_os = "macos")]
+    let spawn = std::process::Command::new("open").arg(&url).spawn();
+    spawn.map(|_| ()).map_err(|e| e.to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -111,7 +129,8 @@ pub fn run() {
             list_system_fonts,
             read_font_file,
             write_file,
-            pick_save_path
+            pick_save_path,
+            open_external
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

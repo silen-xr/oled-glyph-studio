@@ -69,6 +69,7 @@ input, select, textarea { font-family: inherit; color: inherit; }
 .btn.primary:hover { background: #1d4fd7; }
 .btn.ghost { border-color: transparent; background: transparent; }
 .btn.ghost:hover { background: var(--panel); }
+.help-btn { color: var(--accent); font-weight: 600; }
 .btn:disabled { opacity: .5; cursor: not-allowed; }
 .btn.sm { height: 26px; padding: 0 9px; font-size: 12px; }
 

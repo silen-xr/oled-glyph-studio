@@ -24,6 +24,15 @@ export async function loadSystemFonts(limit = 80): Promise<FontEntry[]> {
   return added;
 }
 
+/** 打开外部链接：桌面端调系统默认浏览器，网页端新标签页。 */
+export async function openExternal(url: string): Promise<void> {
+  if (isDesktop()) {
+    await invoke('open_external', { url });
+  } else {
+    window.open(url, '_blank', 'noopener');
+  }
+}
+
 /** 原生保存对话框 + 写盘。返回是否成功保存。 */
 export async function saveTextNative(defaultName: string, content: string): Promise<boolean> {
   const path = await invoke<string | null>('pick_save_path', { defaultName });

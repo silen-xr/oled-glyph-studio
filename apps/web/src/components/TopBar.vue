@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
+import { ref } from 'vue';
 import { useStudio } from '../store';
 import { fontRegistry, importFontFile } from '../fontService';
 import { loadImageFile } from '../imageService';
@@ -8,8 +8,6 @@ import { isDesktop, loadSystemFonts, saveTextNative } from '../desktopBridge';
 const studio = useStudio();
 const desktop = isDesktop();
 const loadingFonts = ref(false);
-const logoUrl = ref<string>('');
-const logoInput = ref<HTMLInputElement | null>(null);
 const fontInput = ref<HTMLInputElement | null>(null);
 const imageInput = ref<HTMLInputElement | null>(null);
 
@@ -23,22 +21,6 @@ async function onImagePick(e: Event) {
     alert('图片加载失败：' + (err as Error).message);
   }
   (e.target as HTMLInputElement).value = '';
-}
-
-onMounted(() => {
-  const saved = localStorage.getItem('liusha-logo');
-  if (saved) logoUrl.value = saved;
-});
-
-function onLogoPick(e: Event) {
-  const file = (e.target as HTMLInputElement).files?.[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    logoUrl.value = String(reader.result);
-    localStorage.setItem('liusha-logo', logoUrl.value);
-  };
-  reader.readAsDataURL(file);
 }
 
 async function onFontPick(e: Event) {
@@ -78,15 +60,9 @@ async function loadSysFonts() {
 <template>
   <header class="topbar">
     <div class="brand">
-      <!-- 左上角 LOGO 预留位：点击可上传替换 -->
-      <div class="logo-slot" title="点击上传 LOGO" @click="logoInput?.click()">
-        <img v-if="logoUrl" :src="logoUrl" alt="LOGO" />
-        <span v-else class="logo-hint">LOGO</span>
-      </div>
-      <input ref="logoInput" type="file" accept="image/*" hidden @change="onLogoPick" />
       <span class="brand-name">流沙技术</span>
       <span class="brand-divider"></span>
-      <span class="app-name">OLED 取模台</span>
+      <span class="app-name">嵌入式OLED取模工具箱</span>
     </div>
 
     <div class="topbar-spacer"></div>

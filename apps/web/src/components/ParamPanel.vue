@@ -112,8 +112,22 @@ watch(reverseText, () => nextTick(drawReverse));
         </div>
 
         <div class="field">
-          <span class="field-label">阈值 {{ studio.threshold.toFixed(2) }}（轮廓字体二值化）</span>
+          <span class="field-label">阈值 {{ studio.threshold.toFixed(2) }}（二值化：字体/图片通用）</span>
           <input type="range" min="0.15" max="0.85" step="0.05" v-model.number="studio.threshold" />
+        </div>
+
+        <div class="field" v-if="studio.imageMode">
+          <span class="field-label">图片适配</span>
+          <div class="field-row" style="gap:10px;align-items:center">
+            <div class="segmented">
+              <button :class="{active:studio.imageFit==='contain'}" @click="studio.imageFit='contain'">等比居中</button>
+              <button :class="{active:studio.imageFit==='stretch'}" @click="studio.imageFit='stretch'">拉伸铺满</button>
+            </div>
+            <label class="toggle" :class="{on:studio.imageInvert}" @click="studio.imageInvert=!studio.imageInvert">
+              <span class="track"></span><span class="lbl">反色</span>
+            </label>
+          </div>
+          <span class="hint-text">源图 {{ studio.imageRaw?.width }}×{{ studio.imageRaw?.height }} · 暗于阈值记为亮点</span>
         </div>
 
         <div class="field-row" style="gap:10px">

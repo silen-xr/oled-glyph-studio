@@ -6,6 +6,7 @@ export * from './bdf';
 export * from './layout';
 export * from './charset';
 export * from './export';
+export * from './image';
 
 import { pack } from './pack';
 import { renderGlyph, type FontSource, type GlyphLayoutOptions } from './layout';

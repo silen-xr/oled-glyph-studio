@@ -14,7 +14,7 @@
 
 | 端 | 怎么用 |
 |---|---|
-| **HTML** | 打开 `apps/web/dist/index.html`（单文件，双击离线可用，可拷到任何电脑） |
+| **HTML** | 在线访问 GitHub Pages：<https://silen-xr.github.io/oled-glyph-studio/>；或打开 `apps/web/dist/index.html`（单文件，双击离线可用） |
 | **Windows** | 安装 CI 产出的 `*.exe`（NSIS），或本地 `npm run desktop:build` |
 | **Linux** | 安装 CI 产出的 `*.deb` / `*.AppImage` |
 
@@ -29,6 +29,10 @@
 | 取模走向 | 顺向 / 逆向 | 顺向高位在前(MSB)，逆向低位在前(LSB) |
 | 尺寸 | 任意 W×H | 非 8 倍数自动补零；ASCII 可半宽 |
 | 输出 | C·STM32 / C·C51 / 汇编 / Python / JSON / .bin | 可生成 UTF-8/Unicode 索引表 |
+
+## 图片取模
+
+除字符/字体外，支持**导入图片**（PNG/JPG/BMP/WebP 等）直接取模：灰度化 → 阈值二值化（可调、可反色）→ 等比居中或拉伸铺满到目标点阵 → 复用同一套打包/导出/修点/逆向校验。适合把 logo、图标、单色插画、二维码转成 OLED 显存数据；预览同样「所见即所烧录」。编辑字符文本或点「清除图片」即回到字符取模。
 
 ## 开发
 

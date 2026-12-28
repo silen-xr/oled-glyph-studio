@@ -2,6 +2,7 @@
 import { ref, onMounted } from 'vue';
 import { useStudio } from '../store';
 import { fontRegistry, importFontFile } from '../fontService';
+import { loadImageFile } from '../imageService';
 import { isDesktop, loadSystemFonts, saveTextNative } from '../desktopBridge';
 
 const studio = useStudio();
@@ -10,6 +11,19 @@ const loadingFonts = ref(false);
 const logoUrl = ref<string>('');
 const logoInput = ref<HTMLInputElement | null>(null);
 const fontInput = ref<HTMLInputElement | null>(null);
+const imageInput = ref<HTMLInputElement | null>(null);
+
+async function onImagePick(e: Event) {
+  const file = (e.target as HTMLInputElement).files?.[0];
+  if (!file) return;
+  try {
+    const img = await loadImageFile(file);
+    studio.setImage(img);
+  } catch (err) {
+    alert('图片加载失败：' + (err as Error).message);
+  }
+  (e.target as HTMLInputElement).value = '';
+}
 
 onMounted(() => {
   const saved = localStorage.getItem('liusha-logo');
@@ -81,6 +95,8 @@ async function loadSysFonts() {
       <select class="select" v-model="studio.fontId" style="max-width:220px">
         <option v-for="f in fontRegistry" :key="f.id" :value="f.id">{{ f.name }}</option>
       </select>
+      <button class="btn" @click="imageInput?.click()">导入图片</button>
+      <input ref="imageInput" type="file" accept="image/*" hidden @change="onImagePick" />
       <button class="btn" @click="fontInput?.click()">导入字体</button>
       <input ref="fontInput" type="file" accept=".ttf,.otf,.ttc,.woff" hidden @change="onFontPick" />
       <button v-if="desktop" class="btn" :disabled="loadingFonts" @click="loadSysFonts">{{ loadingFonts ? '加载中…' : '系统字体' }}</button>

@@ -2,17 +2,23 @@ import { defineStore } from 'pinia';
 import { ref, computed, watch } from 'vue';
 import {
   makeGlyph, renderGlyph, pack, unpack, generateExport, generateBin,
-  buildCharset, PRESETS, bytesPerGlyph,
+  buildCharset, PRESETS, bytesPerGlyph, imageToBitmap, cloneBitmap,
   type GlyphResult, type PackOptions, type ScanMode, type BitOrder, type Polarity,
-  type Bitmap, type ExportFormat,
+  type Bitmap, type ExportFormat, type ImageFit,
 } from '@liusha/glyph-core';
 import { getFont } from './fontService';
+import type { LoadedImage } from './imageService';
 
 export const useStudio = defineStore('studio', () => {
   // 字体与字符集
   const fontId = ref('ark-pixel-12');
   const charsetText = ref('流沙技术0123456789');
-  const chars = computed(() => buildCharset(charsetText.value));
+  // 图片取模源：导入图片后取代字符集，直到清除或编辑文本
+  const imageRaw = ref<LoadedImage | null>(null);
+  const imageInvert = ref(false);
+  const imageFit = ref<ImageFit>('contain');
+  const imageMode = computed(() => !!imageRaw.value);
+  const chars = computed(() => (imageRaw.value ? [imageRaw.value.name] : buildCharset(charsetText.value)));
   const activeIndex = ref(0);
   const currentChar = computed(() => chars.value[activeIndex.value] ?? '');
 
@@ -31,6 +37,16 @@ export const useStudio = defineStore('studio', () => {
   const polarity = ref<Polarity>('yin');
   const packOpts = computed<PackOptions>(() => ({ mode: mode.value, bitOrder: bitOrder.value, polarity: polarity.value }));
 
+  // 图片 → 目标点阵（灰度二值化 + 适配缩放）
+  const imageBitmap = computed<Bitmap | null>(() => {
+    const img = imageRaw.value;
+    if (!img) return null;
+    return imageToBitmap(img.gray, img.width, img.height, {
+      targetW: cellW.value, targetH: cellH.value,
+      threshold: threshold.value, invert: imageInvert.value, fit: imageFit.value,
+    });
+  });
+
   // 预览
   const zoom = ref(18);
   const showGrid = ref(true);
@@ -45,7 +61,8 @@ export const useStudio = defineStore('studio', () => {
 
   // 手动修点覆盖：key = char|WxH|fontId
   const edits = ref<Map<string, Uint8Array>>(new Map());
-  const editKey = (char: string, w: number, h: number) => `${char}|${w}x${h}|${fontId.value}`;
+  const editKey = (char: string, w: number, h: number, src: string = fontId.value) => `${char}|${w}x${h}|${src}`;
+  const editSrc = () => (imageMode.value ? 'img' : fontId.value);
 
   function layoutOpts() {
     return {
@@ -56,6 +73,14 @@ export const useStudio = defineStore('studio', () => {
 
   /** 渲染当前字（含手动修点），并打包。 */
   const currentGlyph = computed<GlyphResult | null>(() => {
+    if (imageMode.value && imageBitmap.value) {
+      const bitmap = cloneBitmap(imageBitmap.value);
+      const key = editKey(imageRaw.value!.name, bitmap.width, bitmap.height, 'img');
+      const override = edits.value.get(key);
+      if (override && override.length === bitmap.pixels.length) bitmap.pixels.set(override);
+      const bytes = pack(bitmap, packOpts.value);
+      return { char: imageRaw.value!.name, unicode: 0, bitmap, bytes, missing: false };
+    }
     const char = currentChar.value;
     if (!char) return null;
     const font = getFont(fontId.value).source;
@@ -85,7 +110,7 @@ export const useStudio = defineStore('studio', () => {
     if (!g) return;
     const { width: w, height: h } = g.bitmap;
     if (x < 0 || y < 0 || x >= w || y >= h) return;
-    const key = editKey(g.char, w, h);
+    const key = editKey(g.char, w, h, editSrc());
     let arr = edits.value.get(key);
     if (!arr) { arr = new Uint8Array(g.bitmap.pixels); edits.value.set(key, arr); }
     arr[y * w + x] = arr[y * w + x] ? 0 : 1;
@@ -96,7 +121,7 @@ export const useStudio = defineStore('studio', () => {
   function clearEdit() {
     const g = currentGlyph.value;
     if (!g) return;
-    edits.value.delete(editKey(g.char, g.bitmap.width, g.bitmap.height));
+    edits.value.delete(editKey(g.char, g.bitmap.width, g.bitmap.height, editSrc()));
     edits.value = new Map(edits.value);
   }
 
@@ -108,6 +133,11 @@ export const useStudio = defineStore('studio', () => {
 
   async function refreshAll() {
     const token = ++batchToken;
+    if (imageMode.value) {
+      allGlyphs.value = currentGlyph.value ? [currentGlyph.value] : [];
+      batchProgress.value = 1; batching.value = false;
+      return;
+    }
     batching.value = true;
     batchProgress.value = 0;
     const font = getFont(fontId.value).source;
@@ -140,7 +170,7 @@ export const useStudio = defineStore('studio', () => {
 
   const exportOptions = computed(() => ({
     format: format.value,
-    fontName: getFont(fontId.value).name,
+    fontName: imageMode.value ? `图片 ${imageRaw.value!.name}` : getFont(fontId.value).name,
     width: cellW.value,
     height: cellH.value,
     pack: packOpts.value,
@@ -171,7 +201,9 @@ export const useStudio = defineStore('studio', () => {
     clearTimeout(debounce);
     debounce = setTimeout(() => refreshAll(), 220);
   }
-  watch([charsetText, fontId, cellW, cellH, halfWidthAscii, offsetX, offsetY, scale, threshold, mode, bitOrder, polarity, edits], scheduleRefresh, { deep: true });
+  watch([charsetText, fontId, cellW, cellH, halfWidthAscii, offsetX, offsetY, scale, threshold, mode, bitOrder, polarity, edits, imageRaw, imageInvert, imageFit], scheduleRefresh, { deep: true });
+  // 编辑文本 / 应用预设时退出图片模式
+  watch(charsetText, () => { if (imageRaw.value) imageRaw.value = null; });
   watch(codeScope, (v) => { if (v === 'all') refreshAll(); });
   watch(chars, (list) => { if (activeIndex.value >= list.length) activeIndex.value = Math.max(0, list.length - 1); });
 
@@ -193,8 +225,12 @@ export const useStudio = defineStore('studio', () => {
     download(`${arrayName.value}.bin`, generateBin(glyphs));
   }
 
+  function setImage(img: LoadedImage | null) { imageRaw.value = img; activeIndex.value = 0; }
+  function clearImage() { imageRaw.value = null; }
+
   return {
     fontId, charsetText, chars, activeIndex, currentChar,
+    imageRaw, imageInvert, imageFit, imageMode, imageBitmap, setImage, clearImage,
     cellW, cellH, halfWidthAscii, offsetX, offsetY, scale, threshold,
     mode, bitOrder, polarity, packOpts,
     zoom, showGrid, showOutline,

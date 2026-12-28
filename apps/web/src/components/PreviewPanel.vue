@@ -88,7 +88,7 @@ watch(
         <button class="nav-btn" @click="next" :disabled="studio.activeIndex>=studio.chars.length-1">›</button>
       </div>
       <span class="preview-meta" v-if="studio.currentGlyph">
-        U+{{ studio.currentGlyph.unicode.toString(16).toUpperCase().padStart(4,'0') }}
+        {{ studio.imageMode ? '图片' : 'U+' + studio.currentGlyph.unicode.toString(16).toUpperCase().padStart(4,'0') }}
         · {{ studio.currentGlyph.bitmap.width }}×{{ studio.currentGlyph.bitmap.height }}
         · {{ studio.currentBytesPerGlyph }}B
       </span>

@@ -7,6 +7,7 @@ import { fontHasGlyph } from '@liusha/glyph-core';
 const studio = useStudio();
 
 function isMissing(char: string): boolean {
+  if (studio.imageMode) return false;
   return !fontHasGlyph(getFont(studio.fontId).source, char);
 }
 </script>
@@ -16,6 +17,10 @@ function isMissing(char: string): boolean {
     <div class="panel-head">字符集</div>
     <div class="panel-body">
       <div class="panel-section">
+        <div v-if="studio.imageMode" style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px">
+          <span class="hint-text">图片模式：{{ studio.imageRaw?.name }}</span>
+          <button class="btn sm ghost" @click="studio.clearImage()">清除图片</button>
+        </div>
         <div class="preset-chips">
           <button v-for="p in PRESETS" :key="p.id" class="chip" @click="studio.applyPreset(p.id)">{{ p.label }}</button>
         </div>

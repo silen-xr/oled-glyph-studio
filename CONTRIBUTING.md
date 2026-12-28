@@ -51,7 +51,7 @@ cmd /c "`"D:\Program Files\VSCode\VC\Auxiliary\Build\vcvars64.bat`" && cd /d E:\
 
 ## 发布流程（维护者）
 
-1. **同步版本号**（5 处）：根 / `apps/web` / `apps/desktop` / `packages/glyph-core` 的 `package.json`，以及 `apps/desktop/src-tauri/tauri.conf.json` 的 `version`。
+1. **同步版本号**（6 处）：根 / `apps/web` / `apps/desktop` / `packages/glyph-core` 的 `package.json`，`apps/desktop/src-tauri/tauri.conf.json` 的 `version`，以及 `apps/desktop/src-tauri/Cargo.toml` 的 `version`。
 2. 更新 `CHANGELOG.md`（新增版本条目 + 底部对比链接）。
 3. `git tag v0.x.y && git push origin v0.x.y` → 触发 `.github/workflows/build.yml`（test → windows / ubuntu 矩阵）。
 4. 下载 CI artifacts 并**一律 ASCII 命名**（GitHub 会清洗中文资产名）：

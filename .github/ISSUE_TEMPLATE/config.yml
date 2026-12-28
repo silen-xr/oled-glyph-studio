@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 用法交流与反馈（飞书话题群）
+    url: https://github.com/silen-xr/oled-glyph-studio#联系与反馈
+    about: 扫码加入「OLED 取模」话题群，日常用法问题优先走群
+  - name: 使用指南（飞书文档）
+    url: https://my.feishu.cn/docx/BePBdULhUolKCrxTzjJcefqtnnh
+    about: 三端上手、参数含义与常见问题

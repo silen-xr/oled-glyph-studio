@@ -1,12 +1,14 @@
 # OLED 取模台 · 流沙技术
 
+**中文** | [English](README.en.md)
+
 [![Build](https://github.com/silen-xr/oled-glyph-studio/actions/workflows/build.yml/badge.svg)](https://github.com/silen-xr/oled-glyph-studio/actions/workflows/build.yml)
 [![License: MIT](https://img.shields.io/github/license/silen-xr/oled-glyph-studio.svg)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/silen-xr/oled-glyph-studio.svg)](https://github.com/silen-xr/oled-glyph-studio/releases/latest)
 
 面向嵌入式 OLED / LCD 开发的字模取模工具。**一套取模引擎，三端共用**：HTML 网页、Windows 客户端、Linux 客户端输出逐位一致。白色主调，简洁工具风。
 
-[在线使用](https://silen-xr.github.io/oled-glyph-studio/) · [下载客户端](https://github.com/silen-xr/oled-glyph-studio/releases/latest) · [使用指南](https://my.feishu.cn/docx/BePBdULhUolKCrxTzjJcefqtnnh) · [问题反馈](https://github.com/silen-xr/oled-glyph-studio/issues)
+[在线使用](https://silen-xr.github.io/oled-glyph-studio/) · [下载客户端](https://github.com/silen-xr/oled-glyph-studio/releases/latest) · [使用指南](https://my.feishu.cn/docx/BePBdULhUolKCrxTzjJcefqtnnh) · [问题反馈](https://github.com/silen-xr/oled-glyph-studio/issues) · [更新日志](CHANGELOG.md) · [贡献指南](CONTRIBUTING.md)
 
 ![主界面：预览即数据](docs/screenshot.png)
 

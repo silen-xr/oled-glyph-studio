@@ -1,0 +1,47 @@
+<script setup lang="ts">
+import { PRESETS } from '@liusha/glyph-core';
+import { useStudio } from '../store';
+import { getFont } from '../fontService';
+import { fontHasGlyph } from '@liusha/glyph-core';
+
+const studio = useStudio();
+
+function isMissing(char: string): boolean {
+  return !fontHasGlyph(getFont(studio.fontId).source, char);
+}
+</script>
+
+<template>
+  <aside class="panel panel-left">
+    <div class="panel-head">字符集</div>
+    <div class="panel-body">
+      <div class="panel-section">
+        <div class="preset-chips">
+          <button v-for="p in PRESETS" :key="p.id" class="chip" @click="studio.applyPreset(p.id)">{{ p.label }}</button>
+        </div>
+        <textarea
+          class="charset-input"
+          v-model="studio.charsetText"
+          placeholder="输入要取模的字符，支持中英文混排，自动去重…"
+          spellcheck="false"
+        ></textarea>
+        <div class="char-count">共 {{ studio.chars.length }} 个字符（按出现顺序去重）</div>
+      </div>
+
+      <div class="panel-section">
+        <div class="field-label" style="margin-bottom:8px">字符列表 · 点击切换预览</div>
+        <div class="char-list">
+          <button
+            v-for="(c, i) in studio.chars"
+            :key="i"
+            class="char-cell"
+            :class="{ active: i === studio.activeIndex, missing: isMissing(c) }"
+            :title="`U+${c.codePointAt(0)!.toString(16).toUpperCase().padStart(4,'0')}`"
+            @click="studio.activeIndex = i"
+          >{{ c === ' ' ? '␣' : c }}</button>
+        </div>
+        <div class="hint-text" style="margin-top:10px">红点表示当前字体缺少该字形。</div>
+      </div>
+    </div>
+  </aside>
+</template>

@@ -1,0 +1,19 @@
+<script setup lang="ts">
+import { SCAN_MODE_LABEL } from '@liusha/glyph-core';
+import { useStudio } from '../store';
+import { getFont } from '../fontService';
+
+const studio = useStudio();
+</script>
+
+<template>
+  <footer class="statusbar">
+    <span class="dot"></span>
+    <span>{{ getFont(studio.fontId).name }}</span>
+    <span>共 {{ studio.chars.length }} 字符</span>
+    <span>{{ studio.totalBytes }} 字节</span>
+    <span>{{ SCAN_MODE_LABEL[studio.mode] }} / {{ studio.polarity === 'yin' ? '阴码' : '阳码' }} / {{ studio.bitOrder === 'msb' ? '顺向' : '逆向' }}</span>
+    <span class="spacer"></span>
+    <span>OLED 取模台 · 流沙技术</span>
+  </footer>
+</template>

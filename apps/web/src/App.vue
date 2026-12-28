@@ -8,6 +8,18 @@ import StatusBar from './components/StatusBar.vue';
 import { useStudio } from './store';
 
 const studio = useStudio();
+// 桌面端版本检查：仅 Tauri 环境生效，非阻塞横幅，手动下载更新（签名自动更新留待后续）
+const APP_VERSION = __APP_VERSION__;
+const updateTag = ref('');
+const updateDismissed = ref(false);
+const isNewer = (a: string, b: string) => {
+  const pa = a.split('.').map(Number), pb = b.split('.').map(Number);
+  for (let i = 0; i < 3; i++) {
+    if ((pa[i] || 0) > (pb[i] || 0)) return true;
+    if ((pa[i] || 0) < (pb[i] || 0)) return false;
+  }
+  return false;
+};
 // 移动端（≤760px）：底部页签单面板布局
 const mq = window.matchMedia('(max-width: 760px)');
 const isMobile = ref(mq.matches);
@@ -16,6 +28,15 @@ onMounted(() => {
   mq.addEventListener('change', onMq);
   const h = location.hash.replace('#', '');
   if (h === 'charset' || h === 'preview' || h === 'params') studio.mobileTab = h;
+  if ('__TAURI_INTERNALS__' in window) {
+    fetch('https://api.github.com/repos/silen-xr/oled-glyph-studio/releases/latest')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        const t = String(j?.tag_name || '').replace(/^v/, '');
+        if (t && isNewer(t, APP_VERSION)) updateTag.value = t;
+      })
+      .catch(() => { /* 离线或接口不可达时静默 */ });
+  }
 });
 onBeforeUnmount(() => mq.removeEventListener('change', onMq));
 </script>
@@ -23,6 +44,11 @@ onBeforeUnmount(() => mq.removeEventListener('change', onMq));
 <template>
   <div class="app-shell">
     <TopBar />
+    <div v-if="updateTag && !updateDismissed" class="update-banner">
+      <span>发现新版本 v{{ updateTag }}（当前 v{{ APP_VERSION }}），桌面端不自动更新，请手动下载新包。</span>
+      <a href="https://github.com/silen-xr/oled-glyph-studio/releases/latest" target="_blank" rel="noopener">前往下载</a>
+      <button class="update-close" aria-label="关闭提示" @click="updateDismissed = true">×</button>
+    </div>
     <div class="main" :data-mtab="studio.mobileTab">
       <CharsetPanel />
       <PreviewPanel />

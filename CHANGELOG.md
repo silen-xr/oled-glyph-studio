@@ -4,6 +4,20 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-28
+
+### 新增
+
+- **macOS 客户端**：CI 矩阵加入 macos-latest，产出 Apple Silicon `dmg` 并入 Release；bundle targets 增加 dmg。
+- **桌面端版本检查**：Tauri 环境启动时比对 GitHub latest release 与内置版本，非阻塞横幅引导手动下载更新（签名自动更新留待后续）。
+- **图片取模金标准**：固定 24×24 PNG 夹具（`scripts_gen_image_fixture.mjs` 可复现）→ 灰度 / 二值化 / 适配 → 打包字节逐位回归，3 组参数 ×（基线 + 往返）共 7 项新用例，总计 159 项。
+- **glyph-core npm 发包就绪**：`dist/` ESM + d.ts、`exports` / `files` / `publishConfig`、包 README、`publish-npm.yml`（需仓库 `NPM_TOKEN` secret 与 npm `liusha` 组织，见 CONTRIBUTING）。
+
+### 变更
+
+- 引擎源码相对导入统一 `.js` 后缀，Node ESM 可直接消费；根 `postinstall` 自动 `build:core`，克隆后无需手动预编译。
+- 文档：README 中英补充 Windows 未签名 / SmartScreen 说明与 macOS 行；测试计数更新为 159。
+
 ## [0.1.0] - 2026-12-28
 
 ### 新增
@@ -24,5 +38,6 @@
 - 项目代码 MIT（`LICENSE`）；内置点阵字体数据 OFL-1.1（许可原文在 `assets/fonts/`），不随 MIT 覆盖；MiSans 专有许可、仅在线加载不再分发；第三方明细见 `THIRD-PARTY-NOTICES.md`。
 - 工具导出的字模数组等输出属于输出作品，使用内置 OFL 字体时不受 OFL 约束。
 
-[Unreleased]: https://github.com/silen-xr/oled-glyph-studio/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/silen-xr/oled-glyph-studio/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/silen-xr/oled-glyph-studio/releases/tag/v0.2.0
 [0.1.0]: https://github.com/silen-xr/oled-glyph-studio/releases/tag/v0.1.0

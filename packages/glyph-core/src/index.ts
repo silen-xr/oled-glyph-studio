@@ -1,16 +1,16 @@
-export * from './types';
-export * from './pack';
-export * from './raster';
-export * from './font';
-export * from './bdf';
-export * from './layout';
-export * from './charset';
-export * from './export';
-export * from './image';
+export * from './types.js';
+export * from './pack.js';
+export * from './raster.js';
+export * from './font.js';
+export * from './bdf.js';
+export * from './layout.js';
+export * from './charset.js';
+export * from './export.js';
+export * from './image.js';
 
-import { pack } from './pack';
-import { renderGlyph, type FontSource, type GlyphLayoutOptions } from './layout';
-import type { GlyphResult, PackOptions } from './types';
+import { pack } from './pack.js';
+import { renderGlyph, type FontSource, type GlyphLayoutOptions } from './layout.js';
+import type { GlyphResult, PackOptions } from './types.js';
 
 /** 一站式：渲染字符并打包。 */
 export function makeGlyph(

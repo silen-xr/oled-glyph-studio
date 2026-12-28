@@ -1,5 +1,5 @@
-import type { GlyphResult, PackOptions } from './types';
-import { SCAN_MODE_LABEL } from './types';
+import type { GlyphResult, PackOptions } from './types.js';
+import { SCAN_MODE_LABEL } from './types.js';
 
 export type ExportFormat = 'c-stm32' | 'c51' | 'asm' | 'python' | 'json';
 

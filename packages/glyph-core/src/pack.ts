@@ -1,4 +1,4 @@
-import type { Bitmap, PackOptions, ScanMode } from './types';
+import type { Bitmap, PackOptions, ScanMode } from './types.js';
 
 /**
  * 字节布局描述符：[startX, startY, dx, dy]。

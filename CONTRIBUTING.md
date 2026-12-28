@@ -15,7 +15,7 @@
 | 命令 | 作用 |
 | --- | --- |
 | `npm install` | 安装工作区依赖 |
-| `npm test` | 引擎 vitest（152 项，含字模金标准对拍） |
+| `npm test` | 引擎 vitest（159 项，含字模金标准对拍） |
 | `npm run dev` | Web 开发服务器（localhost:5173） |
 | `npm run build` | 单文件 HTML → `apps/web/dist/index.html` |
 | `npm run desktop:dev` | Tauri 桌面开发 |
@@ -62,6 +62,13 @@ cmd /c "`"D:\Program Files\VSCode\VC\Auxiliary\Build\vcvars64.bat`" && cd /d E:\
    - `oled-glyph-studio-<ver>-linux-x64.AppImage`
 5. 创建 Release，正文含：本版内容、ASCII 资产表、许可节（代码 MIT / 字体 OFL / MiSans 在线）。
 6. push main 自动部署 Pages；部署后用原始 HTML 正则计数核验关键标记（渲染摘要会漏按钮文字，不可靠）。
+
+## npm 发包（维护者）
+
+- 包名 `@liusha/glyph-core`：发布前需存在 npm 用户或组织 `liusha`（npmjs.com 可免费创建公开组织），否则改用无作用域名并同步工作区引用。
+- CI 自动发布：仓库 Settings → Secrets 添加 `NPM_TOKEN`（npm Automation token）；推 `v*` 标签触发 `publish-npm.yml`（`npm ci` → `build:core` → `npm publish --access public`）。
+- 本地手动：`npm login` → `npm run build:core` → `npm publish -w @liusha/glyph-core --access public`。
+- 包产物为 `dist/`（ESM + d.ts）；`development` 条件导出 TS 源码供 bundler 开发态使用；根 `postinstall` 会自动 `build:core`，克隆后无需手动预编译。
 
 ## 许可
 

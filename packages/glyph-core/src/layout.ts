@@ -1,7 +1,7 @@
-import { createBitmap, type Bitmap } from './types';
-import { flattenPath, rasterizeContours } from './raster';
-import { outlinePlacement, hasGlyph, type OutlineFont, type RenderOptions } from './font';
-import { bitmapHasGlyph, type BitmapFont } from './bdf';
+import { createBitmap, type Bitmap } from './types.js';
+import { flattenPath, rasterizeContours } from './raster.js';
+import { outlinePlacement, hasGlyph, type OutlineFont, type RenderOptions } from './font.js';
+import { bitmapHasGlyph, type BitmapFont } from './bdf.js';
 
 export type FontSource = OutlineFont | BitmapFont;
 

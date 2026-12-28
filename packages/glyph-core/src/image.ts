@@ -1,4 +1,4 @@
-import { createBitmap, type Bitmap } from './types';
+import { createBitmap, type Bitmap } from './types.js';
 
 /**
  * 图片取模：灰度 → 阈值二值化 → 缩放/适配到目标点阵。

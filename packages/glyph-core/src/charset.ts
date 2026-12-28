@@ -1,4 +1,4 @@
-import { GB2312_L1, GB2312_L2 } from './gb2312';
+import { GB2312_L1, GB2312_L2 } from './gb2312.js';
 
 function range(start: number, end: number): string {
   let s = '';

@@ -16,7 +16,7 @@ A glyph extraction (font-to-byte-array) tool for embedded OLED / LCD development
 
 1. **The preview is the data**: the preview bitmap is *reverse-decoded* from the exported bytes, not drawn independently — what you see is exactly what gets burned into Flash.
 2. **Golden-reference regression**: the public domain "中" 16×16 glyph (identical to PCtoLCD2002) is used for bit-exact regression across 4 scan modes × bit order × polarity.
-3. **Lossless round-trip**: pack → unpack restores the original exactly (152 automated tests, including zero-padding for non-multiple-of-8 sizes).
+3. **Lossless round-trip**: pack → unpack restores the original exactly (159 automated tests, including zero-padding for non-multiple-of-8 sizes and a fixed-PNG image golden reference).
 4. **Reverse validation**: paste an existing C array to decode its bitmap and instantly identify the legacy extraction settings.
 5. **Manual pixel editing**: click any pixel to fix it; bytes are repacked immediately.
 
@@ -27,6 +27,9 @@ A glyph extraction (font-to-byte-array) tool for embedded OLED / LCD development
 | **HTML** | Visit GitHub Pages: <https://silen-xr.github.io/oled-glyph-studio/>; or open `apps/web/dist/index.html` (single file, double-click, works offline) |
 | **Windows** | Install the CI-built `*.exe` (NSIS), or build locally with `npm run desktop:build` |
 | **Linux** | Install the CI-built `*.deb` / `*.AppImage` |
+| **macOS** | Install the CI-built `*.dmg` (Apple Silicon); Intel Macs: build from source |
+
+Windows installers and portable builds are **unsigned**: SmartScreen may warn on first run — choose "More info → Run anyway". Prefer the portable exe, or build from source and verify (see [CONTRIBUTING](CONTRIBUTING.md)).
 
 > The HTML build ships bitmap fonts: **Ark Pixel 12px / 10px and Fusion Pixel 12px** (40,000+ characters incl. comprehensive Chinese), fully offline. Also available: **MiSans (online, Xiaomi)**, import of any TTF/OTF/TTC/WOFF, and system-font enumeration on desktop.
 

@@ -264,3 +264,18 @@ input, select, textarea { font-family: inherit; color: inherit; }
   .modal { width: 94vw; padding: 16px; }
   .toast { bottom: calc(64px + env(safe-area-inset-bottom)); max-width: 86vw; }
 }
+
+/* ---------- 桌面端新版本提示 ---------- */
+.update-banner {
+  display: flex; align-items: center; justify-content: center; gap: 12px;
+  flex-wrap: wrap; padding: 6px 12px;
+  background: var(--accent-soft); border-bottom: 1px solid var(--accent-line);
+  color: var(--ink); font-size: 12.5px;
+}
+.update-banner a { color: var(--accent); font-weight: 600; text-decoration: none; }
+.update-banner a:hover { text-decoration: underline; }
+.update-close {
+  border: none; background: none; color: var(--muted);
+  font-size: 15px; line-height: 1; padding: 2px 6px;
+}
+.update-close:hover { color: var(--ink); }

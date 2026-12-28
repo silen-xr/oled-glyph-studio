@@ -1,6 +1,6 @@
 {
   "name": "oled-glyph-studio",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "license": "MIT",
   "private": true,
   "description": "OLED 取模台 · 流沙技术 — 三端同构的字模取模工具",
@@ -10,9 +10,10 @@
     "apps/desktop"
   ],
   "scripts": {
+    "postinstall": "npm run build:core",
     "test": "npm run test -w @liusha/glyph-core",
     "dev": "npm run dev -w @liusha/web",
-    "build": "npm run build -w @liusha/web",
+    "build": "npm run build:core && npm run build -w @liusha/web",
     "build:core": "npm run build -w @liusha/glyph-core",
     "desktop:dev": "npm run dev -w @liusha/desktop",
     "desktop:build": "npm run build -w @liusha/desktop"

@@ -1,4 +1,4 @@
-import { createBitmap, type Bitmap } from './types';
+import { createBitmap, type Bitmap } from './types.js';
 
 export interface PathCommand {
   type: 'M' | 'L' | 'C' | 'Q' | 'Z';

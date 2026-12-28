@@ -8,7 +8,9 @@ const studio = useStudio();
 
 function isMissing(char: string): boolean {
   if (studio.imageMode) return false;
-  return !fontHasGlyph(getFont(studio.fontId).source, char);
+  const e = getFont(studio.fontId);
+  if (e.kind === 'webfont' || !e.source) return false;
+  return !fontHasGlyph(e.source, char);
 }
 </script>
 

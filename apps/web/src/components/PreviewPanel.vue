@@ -38,9 +38,10 @@ function draw() {
   }
   // 轮廓叠加（仅轮廓字体）
   if (studio.showOutline) {
-    const font = getFont(studio.fontId).source;
+    const entry = getFont(studio.fontId);
     const char = studio.currentChar;
-    if (font.kind === 'outline' && char && char !== ' ') {
+    if (entry.kind === 'outline' && entry.source && char && char !== ' ') {
+      const font = entry.source;
       const { fontSize, baselineY } = outlinePlacement(font, studio.cellH, {
         offsetX: studio.offsetX, offsetY: studio.offsetY, scale: studio.scale,
       });

@@ -13,6 +13,7 @@ const studio = useStudio();
     <span>共 {{ studio.chars.length }} 字符</span>
     <span>{{ studio.totalBytes }} 字节</span>
     <span>{{ SCAN_MODE_LABEL[studio.mode] }} / {{ studio.polarity === 'yin' ? '阴码' : '阳码' }} / {{ studio.bitOrder === 'msb' ? '顺向' : '逆向' }}</span>
+    <span v-if="getFont(studio.fontId).kind === 'webfont'">本软件使用 MiSans 字体 © 小米 · 依 MiSans 许可在线加载</span>
     <span class="spacer"></span>
     <span>OLED 取模台 · 流沙技术</span>
   </footer>

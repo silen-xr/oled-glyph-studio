@@ -18,7 +18,7 @@
 | **Windows** | 安装 CI 产出的 `*.exe`（NSIS），或本地 `npm run desktop:build` |
 | **Linux** | 安装 CI 产出的 `*.deb` / `*.AppImage` |
 
-> HTML 端已内置方舟像素 12px 点阵字库（覆盖两万余字符），无需联网即可取中文模。也可导入任意 TTF/OTF/TTC/WOFF。
+> HTML 端内置点阵字库：**方舟像素 12px / 10px、缝合像素 12px**（中文更全，合计四万余字符），离线可用；另提供 **MiSans（在线·小米）**、导入任意 TTF/OTF/TTC/WOFF，桌面端还可枚举系统字体。
 
 ## 取模参数
 
@@ -62,4 +62,8 @@ apps/desktop          Tauri 2 薄壳（系统字体枚举 / 原生保存 / 读�
 
 ## 字体许可
 
-内置 [方舟像素字体](https://github.com/TakWolf/ark-pixel-font)（Ark Pixel Font），SIL Open Font License 1.1。
+内置 [方舟像素字体](https://github.com/TakWolf/ark-pixel-font) 与 [缝合像素字体](https://github.com/TakWolf/fusion-pixel-font)，SIL Open Font License 1.1（许可证文本见 `assets/fonts/`）。
+
+**MiSans** © 小米，依 [MiSans 字体知识产权许可协议](https://hyperos.mi.com/font/) 免费商用：本软件仅**在线按需加载原样字体、不再分发字体文件**，并在此与界面状态栏注明使用了 MiSans 字体。
+
+注意：内置点阵与导入轮廓字体走纯 TS 引擎，三端逐位一致；MiSans 等在线 webfont 经浏览器/WebView 栅格化，输出随平台字体渲染略有差异。

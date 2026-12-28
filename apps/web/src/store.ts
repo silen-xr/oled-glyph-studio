@@ -6,12 +6,14 @@ import {
   type GlyphResult, type PackOptions, type ScanMode, type BitOrder, type Polarity,
   type Bitmap, type ExportFormat, type ImageFit,
 } from '@liusha/glyph-core';
-import { getFont } from './fontService';
+import { getFont, ensureWebfont, ensureWebfontChar, renderWebfontBitmap } from './fontService';
 import type { LoadedImage } from './imageService';
 
 export const useStudio = defineStore('studio', () => {
   // 字体与字符集
   const fontId = ref('ark-pixel-12');
+  // webfont 异步加载完成后自增，触发预览/导出重算
+  const fontTick = ref(0);
   const charsetText = ref('流沙技术0123456789');
   // 图片取模源：导入图片后取代字符集，直到清除或编辑文本
   const imageRaw = ref<LoadedImage | null>(null);
@@ -83,9 +85,17 @@ export const useStudio = defineStore('studio', () => {
     }
     const char = currentChar.value;
     if (!char) return null;
-    const font = getFont(fontId.value).source;
+    void fontTick.value;
+    const entry = getFont(fontId.value);
     const w = halfWidthAscii.value && char.codePointAt(0)! <= 0x7e ? Math.max(1, Math.round(cellW.value / 2)) : cellW.value;
-    const { bitmap, missing } = renderGlyph(font, char, cellW.value, cellH.value, layoutOpts());
+    let bitmap: Bitmap, missing: boolean;
+    if (entry.kind === 'webfont') {
+      const r = renderWebfontBitmap(entry, char, w, cellH.value, threshold.value);
+      bitmap = r.bitmap; missing = r.missing;
+    } else {
+      const r = renderGlyph(entry.source!, char, cellW.value, cellH.value, layoutOpts());
+      bitmap = r.bitmap; missing = r.missing;
+    }
     const key = editKey(char, bitmap.width, bitmap.height);
     const override = edits.value.get(key);
     if (override && override.length === bitmap.pixels.length) bitmap.pixels.set(override);
@@ -140,7 +150,7 @@ export const useStudio = defineStore('studio', () => {
     }
     batching.value = true;
     batchProgress.value = 0;
-    const font = getFont(fontId.value).source;
+    const entry = getFont(fontId.value);
     const list = chars.value;
     const out: GlyphResult[] = [];
     const opts = layoutOpts();
@@ -148,7 +158,15 @@ export const useStudio = defineStore('studio', () => {
     const chunk = 120;
     for (let i = 0; i < list.length; i++) {
       const char = list[i];
-      const g = makeGlyph(font, char, cellW.value, cellH.value, po, opts);
+      let g: GlyphResult;
+      if (entry.kind === 'webfont') {
+        await ensureWebfontChar(entry, char);
+        const w = halfWidthAscii.value && char.codePointAt(0)! <= 0x7e ? Math.max(1, Math.round(cellW.value / 2)) : cellW.value;
+        const r = renderWebfontBitmap(entry, char, w, cellH.value, threshold.value);
+        g = { char, unicode: char.codePointAt(0)!, bitmap: r.bitmap, bytes: pack(r.bitmap, po), missing: r.missing };
+      } else {
+        g = makeGlyph(entry.source!, char, cellW.value, cellH.value, po, opts);
+      }
       const key = editKey(char, g.bitmap.width, g.bitmap.height);
       const override = edits.value.get(key);
       if (override && override.length === g.bitmap.pixels.length) {
@@ -206,6 +224,15 @@ export const useStudio = defineStore('studio', () => {
   watch(charsetText, () => { if (imageRaw.value) imageRaw.value = null; });
   watch(codeScope, (v) => { if (v === 'all') refreshAll(); });
   watch(chars, (list) => { if (activeIndex.value >= list.length) activeIndex.value = Math.max(0, list.length - 1); });
+  // 在线 webfont：选择时预载，切换字符时按需加载子集
+  watch(fontId, (id) => {
+    const e = getFont(id);
+    if (e.kind === 'webfont') ensureWebfont(e).then(() => { fontTick.value++; });
+  }, { immediate: true });
+  watch(currentChar, (c) => {
+    const e = getFont(fontId.value);
+    if (e.kind === 'webfont' && c) ensureWebfontChar(e, c).then(() => { fontTick.value++; });
+  });
 
   function applyPreset(id: string) {
     const p = PRESETS.find((x) => x.id === id);

@@ -2,7 +2,7 @@ import { reactive } from 'vue';
 import {
   loadBitmapFontJson, loadOutlineFont, grayFromRGBA, imageToBitmap,
   type FontSource, type Bitmap,
-} from '@liusha/glyph-core';
+} from '@liushajishu/glyph-core';
 import ark12Data from './assets/ark-pixel-12px.json';
 import ark10Data from './assets/ark-pixel-10px.json';
 import fusion12Data from './assets/fusion-pixel-12px.json';

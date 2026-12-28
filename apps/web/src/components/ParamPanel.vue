@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, nextTick, watch } from 'vue';
-import { SCAN_MODE_LABEL, SCAN_MODE_HINT, parseHexBytes, unpack, type ScanMode } from '@liusha/glyph-core';
+import { SCAN_MODE_LABEL, SCAN_MODE_HINT, parseHexBytes, unpack, type ScanMode } from '@liushajishu/glyph-core';
 import { useStudio } from '../store';
 
 const studio = useStudio();

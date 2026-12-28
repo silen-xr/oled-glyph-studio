@@ -5,7 +5,7 @@ import {
   buildCharset, PRESETS, bytesPerGlyph, imageToBitmap, cloneBitmap,
   type GlyphResult, type PackOptions, type ScanMode, type BitOrder, type Polarity,
   type Bitmap, type ExportFormat, type ImageFit,
-} from '@liusha/glyph-core';
+} from '@liushajishu/glyph-core';
 import { getFont, ensureWebfont, ensureWebfontChar, renderWebfontBitmap } from './fontService';
 import type { LoadedImage } from './imageService';
 

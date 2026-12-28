@@ -1,4 +1,4 @@
-import { grayFromRGBA } from '@liusha/glyph-core';
+import { grayFromRGBA } from '@liushajishu/glyph-core';
 
 export interface LoadedImage {
   name: string;

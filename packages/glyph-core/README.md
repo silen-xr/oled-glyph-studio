@@ -1,4 +1,4 @@
-# @liusha/glyph-core
+# @liushajishu/glyph-core
 
 Zero-DOM OLED / LCD glyph extraction engine — the shared core of [OLED Glyph Studio](https://github.com/silen-xr/oled-glyph-studio). Pure TypeScript, no browser/Node APIs, so HTML / Windows / Linux produce **bit-identical** bytes.
 
@@ -7,7 +7,7 @@ Zero-DOM OLED / LCD glyph extraction engine — the shared core of [OLED Glyph S
 ## Install
 
 ```bash
-npm i @liusha/glyph-core
+npm i @liushajishu/glyph-core
 ```
 
 ## Quick start
@@ -18,7 +18,7 @@ import {
   pack, unpack,
   grayFromRGBA, imageToBitmap,
   generateExport,
-} from '@liusha/glyph-core';
+} from '@liushajishu/glyph-core';
 
 // 轮廓字体（TTF/OTF/TTC/WOFF 的 ArrayBuffer）→ 字符字模
 const font = loadOutlineFont(await (await fetch('MyFont.ttf')).arrayBuffer());

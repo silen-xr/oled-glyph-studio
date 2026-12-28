@@ -11,10 +11,10 @@
   ],
   "scripts": {
     "postinstall": "npm run build:core",
-    "test": "npm run test -w @liusha/glyph-core",
+    "test": "npm run test -w @liushajishu/glyph-core",
     "dev": "npm run dev -w @liusha/web",
     "build": "npm run build:core && npm run build -w @liusha/web",
-    "build:core": "npm run build -w @liusha/glyph-core",
+    "build:core": "npm run build -w @liushajishu/glyph-core",
     "desktop:dev": "npm run dev -w @liusha/desktop",
     "desktop:build": "npm run build -w @liusha/desktop"
   }

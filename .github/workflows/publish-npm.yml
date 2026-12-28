@@ -16,6 +16,6 @@ jobs:
           registry-url: https://registry.npmjs.org
       - run: npm ci
       - run: npm run build:core
-      - run: npm publish -w @liusha/glyph-core --access public
+      - run: npm publish -w @liushajishu/glyph-core --access public
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

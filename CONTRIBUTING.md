@@ -65,9 +65,10 @@ cmd /c "`"D:\Program Files\VSCode\VC\Auxiliary\Build\vcvars64.bat`" && cd /d E:\
 
 ## npm 发包（维护者）
 
-- 包名 `@liusha/glyph-core`：发布前需存在 npm 用户或组织 `liusha`（npmjs.com 可免费创建公开组织），否则改用无作用域名并同步工作区引用。
-- CI 自动发布：仓库 Settings → Secrets 添加 `NPM_TOKEN`（npm Automation token）；推 `v*` 标签触发 `publish-npm.yml`（`npm ci` → `build:core` → `npm publish --access public`）。
-- 本地手动：`npm login` → `npm run build:core` → `npm publish -w @liusha/glyph-core --access public`。
+- 包名 `@liushajishu/glyph-core`：作用域对应 npm 组织 `liushajishu`（流沙技术，账号 aaaxr97 下的免费公开组织；`liusha` 一名已被他人占用）。
+- CI 自动发布：仓库 Settings → Secrets 添加 `NPM_TOKEN`（bypass-2FA 的 granular token）；推 `v*` 标签触发 `publish-npm.yml`（`npm ci` → `build:core` → `npm publish --access public`）。注意 npm 将于 2027-02-28 收回 bypass-2FA token 的直接发布权限，届时应迁移 Trusted Publishing（OIDC）。
+- 本地手动：`npm login --auth-type=web --registry=https://registry.npmjs.org/` → `npm publish -w @liushajishu/glyph-core --access public`（publishConfig 已锁定官方源，不受本机镜像影响）。
+- 账号 aaaxr97 已启用 2FA；无 2FA 凭据的发布会进入 staged 待审（包页显示 `0.0.0-stage` 占位），需在 Staged Packages 页批准后才上架。
 - 包产物为 `dist/`（ESM + d.ts）；`development` 条件导出 TS 源码供 bundler 开发态使用；根 `postinstall` 会自动 `build:core`，克隆后无需手动预编译。
 
 ## 许可

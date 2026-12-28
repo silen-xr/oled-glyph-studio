@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { SCAN_MODE_LABEL } from '@liusha/glyph-core';
+import { SCAN_MODE_LABEL } from '@liushajishu/glyph-core';
 import { useStudio } from '../store';
 import { getFont } from '../fontService';
 

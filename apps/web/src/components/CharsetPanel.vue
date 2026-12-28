@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { PRESETS } from '@liusha/glyph-core';
+import { PRESETS } from '@liushajishu/glyph-core';
 import { useStudio } from '../store';
 import { getFont } from '../fontService';
-import { fontHasGlyph } from '@liusha/glyph-core';
+import { fontHasGlyph } from '@liushajishu/glyph-core';
 
 const studio = useStudio();
 

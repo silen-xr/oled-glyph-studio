@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, watch, onMounted, nextTick } from 'vue';
-import { outlinePlacement, flattenPath } from '@liusha/glyph-core';
+import { outlinePlacement, flattenPath } from '@liushajishu/glyph-core';
 import { useStudio } from '../store';
 import { getFont } from '../fontService';
 

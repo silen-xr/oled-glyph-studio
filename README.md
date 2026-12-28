@@ -88,3 +88,11 @@ apps/desktop          Tauri 2 薄壳（系统字体枚举 / 原生保存 / 读�
 - **内置点阵字体数据**：OFL-1.1，不随 MIT 覆盖；许可原文在 `assets/fonts/`。
 - **MiSans**：专有许可，仅在线加载、不再分发。
 - 工具导出的字模数组等输出属于输出作品：使用内置 OFL 字体时，输出不受 OFL 约束，可自由用于闭源固件与商业产品。
+
+## 联系与反馈
+
+- 问题与建议：[GitHub Issues](https://github.com/silen-xr/oled-glyph-studio/issues)
+- 邮箱：[desertvisionxr@outlook.com](mailto:desertvisionxr@outlook.com)
+- 飞书：扫码添加作者为好友（添加时备注来意）
+
+![飞书联系人二维码](docs/feishu-contact.png)

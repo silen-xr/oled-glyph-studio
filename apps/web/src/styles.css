@@ -115,6 +115,18 @@ input, select, textarea { font-family: inherit; color: inherit; }
 .panel-section { margin-bottom: 16px; }
 .panel-section + .panel-section { border-top: 1px solid var(--line); padding-top: 14px; }
 
+/* 左栏容器：字符集（可滚动）+ 底部实机预览 */
+.col-left { display: flex; flex-direction: column; min-height: 0; }
+.col-left > .charset-panel { flex: 1; min-height: 0; }
+
+/* 实机预览 */
+.realdevice { flex: 0 0 auto; border-top: 1px solid var(--line); padding: 10px 14px 12px; background: var(--panel); }
+.realdevice-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.realdevice-title { font-size: 12px; font-weight: 700; letter-spacing: .5px; }
+.realdevice-canvas { display: block; margin: 0 auto; border-radius: 4px; }
+.realdevice-info { margin-top: 8px; text-align: center; font-family: var(--mono); font-size: 10.5px; line-height: 1.6; }
+.segmented.sm button { height: 24px; font-size: 11px; flex: 0 0 auto; padding: 0 10px; white-space: nowrap; }
+
 /* 字符集 */
 .preset-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 .chip {
@@ -199,6 +211,7 @@ input, select, textarea { font-family: inherit; color: inherit; }
 @media (max-width: 980px) {
   .main { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto; overflow-y: auto; }
   .panel-left, .panel-right { border: none; border-bottom: 1px solid var(--line); max-height: 320px; }
+  .col-left { max-height: 460px; }
   .preview-stage { min-height: 320px; }
   .brand-divider, .app-name { display: none; }
 }
@@ -218,6 +231,8 @@ input, select, textarea { font-family: inherit; color: inherit; }
   .main[data-mtab="preview"] > .preview-panel,
   .main[data-mtab="params"] > .panel-right { display: flex; }
   .panel-left, .panel-right { max-height: none; border: none; }
+  .main > .col-left { flex: 1; min-height: 0; }
+  .segmented.sm button { height: 32px; font-size: 12px; }
   .panel-body { -webkit-overflow-scrolling: touch; }
   .panel-head { padding: 10px 12px 6px; }
   .panel-body { padding: 0 12px 12px; }

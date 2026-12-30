@@ -21,7 +21,7 @@ function pick(i: number) {
 </script>
 
 <template>
-  <aside class="panel panel-left">
+  <aside class="panel charset-panel">
     <div class="panel-head">字符集</div>
     <div class="panel-body">
       <div class="panel-section">

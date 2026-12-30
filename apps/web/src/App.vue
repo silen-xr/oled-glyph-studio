@@ -2,6 +2,7 @@
 import { ref, onMounted, onBeforeUnmount } from 'vue';
 import TopBar from './components/TopBar.vue';
 import CharsetPanel from './components/CharsetPanel.vue';
+import RealDevicePanel from './components/RealDevicePanel.vue';
 import PreviewPanel from './components/PreviewPanel.vue';
 import ParamPanel from './components/ParamPanel.vue';
 import StatusBar from './components/StatusBar.vue';
@@ -50,7 +51,10 @@ onBeforeUnmount(() => mq.removeEventListener('change', onMq));
       <button class="update-close" aria-label="关闭提示" @click="updateDismissed = true">×</button>
     </div>
     <div class="main" :data-mtab="studio.mobileTab">
-      <CharsetPanel />
+      <div class="panel panel-left col-left">
+        <CharsetPanel />
+        <RealDevicePanel />
+      </div>
       <PreviewPanel />
       <ParamPanel />
     </div>

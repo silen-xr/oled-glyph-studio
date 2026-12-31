@@ -36,6 +36,8 @@ export interface GlyphResult {
   bytes: Uint8Array;
   /** 该字符在字库中是否存在字形（缺字时为空白占位）。 */
   missing: boolean;
+  /** 字形来自回退字体（主字体缺字时自动补齐）。 */
+  fallback?: boolean;
 }
 
 export const SCAN_MODE_LABEL: Record<ScanMode, string> = {

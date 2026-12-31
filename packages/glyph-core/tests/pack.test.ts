@@ -87,7 +87,7 @@ describe('往返一致性：pack → unpack 无损（全组合 × 多尺寸）',
   const modes: ScanMode[] = ['row', 'col', 'pageV', 'bandH'];
   const orders: BitOrder[] = ['msb', 'lsb'];
   const pols: Polarity[] = ['yin', 'yang'];
-  const sizes: Array<[number, number]> = [[8, 8], [16, 16], [12, 12], [5, 7], [24, 24], [13, 19], [8, 16]];
+  const sizes: Array<[number, number]> = [[8, 8], [16, 16], [12, 12], [5, 7], [24, 24], [13, 19], [8, 16], [10, 10], [128, 64], [128, 32]];
   for (const [w, h] of sizes) {
     for (const mode of modes) {
       for (const bitOrder of orders) {

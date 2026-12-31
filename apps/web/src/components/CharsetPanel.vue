@@ -1,17 +1,9 @@
 <script setup lang="ts">
 import { PRESETS } from '@liushajishu/glyph-core';
 import { useStudio } from '../store';
-import { getFont } from '../fontService';
-import { fontHasGlyph } from '@liushajishu/glyph-core';
+import { fontRegistry } from '../fontService';
 
 const studio = useStudio();
-
-function isMissing(char: string): boolean {
-  if (studio.imageMode) return false;
-  const e = getFont(studio.fontId);
-  if (e.kind === 'webfont' || !e.source) return false;
-  return !fontHasGlyph(e.source, char);
-}
 
 // 移动端点字符后直接跳预览页签
 function pick(i: number) {
@@ -26,7 +18,7 @@ function pick(i: number) {
     <div class="panel-body">
       <div class="panel-section">
         <div v-if="studio.imageMode" style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px">
-          <span class="hint-text">图片模式：{{ studio.imageRaw?.name }}</span>
+          <span class="hint-text">图片模式：{{ studio.imageRaw?.name }}{{ studio.imageFrames.length > 1 ? `（${studio.imageFrames.length} 帧）` : '' }}</span>
           <button class="btn sm ghost" @click="studio.clearImage()">清除图片</button>
         </div>
         <div class="preset-chips">
@@ -42,18 +34,24 @@ function pick(i: number) {
       </div>
 
       <div class="panel-section">
-        <div class="field-label" style="margin-bottom:8px">字符列表 · 点击切换预览</div>
+        <div class="field-row" style="justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px">
+          <span class="field-label">字符列表 · 点击切换预览</span>
+          <select class="select" v-model="studio.fallbackFontId" style="height:26px;font-size:11px;max-width:150px" title="主字体缺字时自动用回退字体补齐">
+            <option value="">不回退</option>
+            <option v-for="f in fontRegistry.filter(x => x.id !== studio.fontId)" :key="f.id" :value="f.id">回退: {{ f.name }}</option>
+          </select>
+        </div>
         <div class="char-list">
           <button
             v-for="(c, i) in studio.chars"
             :key="i"
             class="char-cell"
-            :class="{ active: i === studio.activeIndex, missing: isMissing(c) }"
+            :class="{ active: i === studio.activeIndex, missing: studio.charState(c) === 'missing', fallback: studio.charState(c) === 'fallback' }"
             :title="`U+${c.codePointAt(0)!.toString(16).toUpperCase().padStart(4,'0')}`"
             @click="pick(i)"
           >{{ c === ' ' ? '␣' : c }}</button>
         </div>
-        <div class="hint-text" style="margin-top:10px">红点表示当前字体缺少该字形。</div>
+        <div class="hint-text" style="margin-top:10px">红点=主字体缺字；橙点=回退字体补齐。</div>
       </div>
     </div>
   </aside>

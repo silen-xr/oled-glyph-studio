@@ -27,6 +27,7 @@ const isMobile = ref(mq.matches);
 const onMq = (e: MediaQueryListEvent) => { isMobile.value = e.matches; };
 onMounted(() => {
   mq.addEventListener('change', onMq);
+  window.addEventListener('keydown', onKey);
   const h = location.hash.replace('#', '');
   if (h === 'charset' || h === 'preview' || h === 'params') studio.mobileTab = h;
   if ('__TAURI_INTERNALS__' in window) {
@@ -39,7 +40,19 @@ onMounted(() => {
       .catch(() => { /* 离线或接口不可达时静默 */ });
   }
 });
-onBeforeUnmount(() => mq.removeEventListener('change', onMq));
+onBeforeUnmount(() => {
+  mq.removeEventListener('change', onMq);
+  window.removeEventListener('keydown', onKey);
+});
+// 全局撤销/重做快捷键（输入框内不拦截）
+function onKey(e: KeyboardEvent) {
+  const t = e.target as HTMLElement | null;
+  if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
+  if (!(e.ctrlKey || e.metaKey)) return;
+  const k = e.key.toLowerCase();
+  if (k === 'z' && !e.shiftKey) { e.preventDefault(); studio.undo(); }
+  else if ((k === 'z' && e.shiftKey) || k === 'y') { e.preventDefault(); studio.redo(); }
+}
 </script>
 
 <template>

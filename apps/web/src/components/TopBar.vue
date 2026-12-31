@@ -18,11 +18,12 @@ const fontInput = ref<HTMLInputElement | null>(null);
 const imageInput = ref<HTMLInputElement | null>(null);
 
 async function onImagePick(e: Event) {
-  const file = (e.target as HTMLInputElement).files?.[0];
-  if (!file) return;
+  const files = Array.from((e.target as HTMLInputElement).files ?? []);
+  if (!files.length) return;
   try {
-    const img = await loadImageFile(file);
-    studio.setImage(img);
+    const frames = [];
+    for (const f of files) frames.push(...(await loadImageFile(f)));
+    studio.setImageFrames(frames);
   } catch (err) {
     alert('图片加载失败：' + (err as Error).message);
   }
@@ -79,7 +80,7 @@ async function loadSysFonts() {
         <option v-for="f in fontRegistry" :key="f.id" :value="f.id">{{ f.name }}</option>
       </select>
       <button class="btn" @click="imageInput?.click()">导入图片</button>
-      <input ref="imageInput" type="file" accept="image/*" hidden @change="onImagePick" />
+      <input ref="imageInput" type="file" accept="image/*,.gif" multiple hidden @change="onImagePick" />
       <button class="btn" @click="fontInput?.click()">导入字体</button>
       <input ref="fontInput" type="file" accept=".ttf,.otf,.ttc,.woff" hidden @change="onFontPick" />
       <button v-if="desktop" class="btn" :disabled="loadingFonts" @click="loadSysFonts">{{ loadingFonts ? '加载中…' : '系统字体' }}</button>

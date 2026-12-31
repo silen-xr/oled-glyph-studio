@@ -3,11 +3,16 @@ import { ref, computed, watch } from 'vue';
 import {
   makeGlyph, renderGlyph, pack, unpack, generateExport, generateBin,
   buildCharset, PRESETS, bytesPerGlyph, imageToBitmap, cloneBitmap,
+  transformBitmap, shiftBitmap, flipBitmap, fontHasGlyph,
   type GlyphResult, type PackOptions, type ScanMode, type BitOrder, type Polarity,
-  type Bitmap, type ExportFormat, type ImageFit,
+  type Bitmap, type ExportFormat, type ImageFit, type DitherAlgo, type Rotation,
 } from '@liushajishu/glyph-core';
 import { getFont, ensureWebfont, ensureWebfontChar, renderWebfontBitmap } from './fontService';
 import type { LoadedImage } from './imageService';
+
+const DRAFT_KEY = 'oled-glyph-studio-draft';
+const DRAFT_ON_KEY = 'oled-glyph-studio-draft-on';
+const hasLS = typeof localStorage !== 'undefined';
 
 export const useStudio = defineStore('studio', () => {
   // 字体与字符集
@@ -15,14 +20,21 @@ export const useStudio = defineStore('studio', () => {
   // webfont 异步加载完成后自增，触发预览/导出重算
   const fontTick = ref(0);
   const charsetText = ref('流沙技术0123456789');
-  // 图片取模源：导入图片后取代字符集，直到清除或编辑文本
-  const imageRaw = ref<LoadedImage | null>(null);
+  // 图片取模源：导入图片（可多帧/GIF）后取代字符集，直到清除或编辑文本
+  const imageFrames = ref<LoadedImage[]>([]);
   const imageInvert = ref(false);
   const imageFit = ref<ImageFit>('contain');
-  const imageMode = computed(() => !!imageRaw.value);
-  const chars = computed(() => (imageRaw.value ? [imageRaw.value.name] : buildCharset(charsetText.value)));
+  const imageDither = ref<DitherAlgo>('threshold');
+  const imageBrightness = ref(0);
+  const imageContrast = ref(0);
+  const imageAutoCrop = ref(false);
+  const imageMode = computed(() => imageFrames.value.length > 0);
+  const imageRaw = computed<LoadedImage | null>(() => imageFrames.value[activeIndex.value] ?? null);
+  const chars = computed(() => (imageMode.value ? imageFrames.value.map((f) => f.name) : buildCharset(charsetText.value)));
   const activeIndex = ref(0);
   const currentChar = computed(() => chars.value[activeIndex.value] ?? '');
+  // 缺字回退字体（'' = 不回退）
+  const fallbackFontId = ref('');
 
   // 字格与排版
   const cellW = ref(16);
@@ -32,6 +44,11 @@ export const useStudio = defineStore('studio', () => {
   const offsetY = ref(0);
   const scale = ref(1);
   const threshold = ref(0.5);
+  // 几何变换（打包前应用，预览与导出仍逐位一致）
+  const rotation = ref<Rotation>(0);
+  const mirror = ref(false);
+  const displayW = computed(() => (rotation.value === 90 || rotation.value === 270 ? cellH.value : cellW.value));
+  const displayH = computed(() => (rotation.value === 90 || rotation.value === 270 ? cellW.value : cellH.value));
 
   // 取模参数
   const mode = ref<ScanMode>('pageV');
@@ -39,15 +56,16 @@ export const useStudio = defineStore('studio', () => {
   const polarity = ref<Polarity>('yin');
   const packOpts = computed<PackOptions>(() => ({ mode: mode.value, bitOrder: bitOrder.value, polarity: polarity.value }));
 
-  // 图片 → 目标点阵（灰度二值化 + 适配缩放）
-  const imageBitmap = computed<Bitmap | null>(() => {
-    const img = imageRaw.value;
-    if (!img) return null;
+  // 图片 → 目标点阵（预处理 + 二值化/抖动 + 适配缩放）
+  function frameBitmap(img: LoadedImage): Bitmap {
     return imageToBitmap(img.gray, img.width, img.height, {
       targetW: cellW.value, targetH: cellH.value,
       threshold: threshold.value, invert: imageInvert.value, fit: imageFit.value,
+      dither: imageDither.value, brightness: imageBrightness.value,
+      contrast: imageContrast.value, autoCrop: imageAutoCrop.value,
     });
-  });
+  }
+  const imageBitmap = computed<Bitmap | null>(() => (imageRaw.value ? frameBitmap(imageRaw.value) : null));
 
   // 预览
   const zoom = ref(18);
@@ -62,8 +80,11 @@ export const useStudio = defineStore('studio', () => {
   const bytesPerLine = ref(16);
   const arrayName = ref('Font16x16');
   const codeScope = ref<'current' | 'all'>('current');
+  const hexCase = ref<'upper' | 'lower'>('upper');
+  const sortOrder = ref<'input' | 'unicode'>('input');
+  const withExample = ref(false);
 
-  // 手动修点覆盖：key = char|WxH|fontId
+  // 手动修点覆盖：key = char|WxH|fontId（尺寸为变换后显示尺寸）
   const edits = ref<Map<string, Uint8Array>>(new Map());
   const editKey = (char: string, w: number, h: number, src: string = fontId.value) => `${char}|${w}x${h}|${src}`;
   const editSrc = () => (imageMode.value ? 'img' : fontId.value);
@@ -75,18 +96,8 @@ export const useStudio = defineStore('studio', () => {
     };
   }
 
-  /** 渲染当前字（含手动修点），并打包。 */
-  const currentGlyph = computed<GlyphResult | null>(() => {
-    if (imageMode.value && imageBitmap.value) {
-      const bitmap = cloneBitmap(imageBitmap.value);
-      const key = editKey(imageRaw.value!.name, bitmap.width, bitmap.height, 'img');
-      const override = edits.value.get(key);
-      if (override && override.length === bitmap.pixels.length) bitmap.pixels.set(override);
-      const bytes = pack(bitmap, packOpts.value);
-      return { char: imageRaw.value!.name, unicode: 0, bitmap, bytes, missing: false };
-    }
-    const char = currentChar.value;
-    if (!char) return null;
+  /** 渲染基础字形（含回退字体补齐），不含变换与修点。 */
+  function renderBase(char: string): { bitmap: Bitmap; missing: boolean; fallback: boolean } {
     void fontTick.value;
     const entry = getFont(fontId.value);
     const w = halfWidthAscii.value && char.codePointAt(0)! <= 0x7e ? Math.max(1, Math.round(cellW.value / 2)) : cellW.value;
@@ -98,11 +109,41 @@ export const useStudio = defineStore('studio', () => {
       const r = renderGlyph(entry.source!, char, cellW.value, cellH.value, layoutOpts());
       bitmap = r.bitmap; missing = r.missing;
     }
-    const key = editKey(char, bitmap.width, bitmap.height);
+    let fallback = false;
+    if (missing && fallbackFontId.value && fallbackFontId.value !== fontId.value) {
+      const fb = getFont(fallbackFontId.value);
+      const fbHas = fb.kind === 'webfont' ? true : fontHasGlyph(fb.source!, char);
+      if (fbHas) {
+        if (fb.kind === 'webfont') {
+          const r = renderWebfontBitmap(fb, char, w, cellH.value, threshold.value);
+          if (!r.missing) { bitmap = r.bitmap; missing = false; fallback = true; }
+        } else {
+          const r = renderGlyph(fb.source!, char, cellW.value, cellH.value, layoutOpts());
+          if (!r.missing) { bitmap = r.bitmap; missing = false; fallback = true; }
+        }
+      }
+    }
+    return { bitmap, missing, fallback };
+  }
+
+  /** 变换 → 修点覆盖 → 打包。预览再由字节反解，保证所见即所烧录。 */
+  function finalize(char: string, base: { bitmap: Bitmap; missing: boolean; fallback: boolean }, src: string): GlyphResult {
+    const bitmap = transformBitmap(base.bitmap, rotation.value, mirror.value);
+    const key = editKey(char, bitmap.width, bitmap.height, src);
     const override = edits.value.get(key);
     if (override && override.length === bitmap.pixels.length) bitmap.pixels.set(override);
     const bytes = pack(bitmap, packOpts.value);
-    return { char, unicode: char.codePointAt(0)!, bitmap, bytes, missing };
+    return { char, unicode: char.codePointAt(0) ?? 0, bitmap, bytes, missing: base.missing, fallback: base.fallback };
+  }
+
+  /** 渲染当前字（含手动修点），并打包。 */
+  const currentGlyph = computed<GlyphResult | null>(() => {
+    if (imageMode.value && imageBitmap.value && imageRaw.value) {
+      return finalize(imageRaw.value.name, { bitmap: cloneBitmap(imageBitmap.value), missing: false, fallback: false }, 'img');
+    }
+    const char = currentChar.value;
+    if (!char) return null;
+    return finalize(char, renderBase(char), fontId.value);
   });
 
   /** 预览点阵：从打包字节反解 —— 保证“预览即数据”。 */
@@ -114,27 +155,128 @@ export const useStudio = defineStore('studio', () => {
 
   const currentBytesPerGlyph = computed(() => {
     const g = currentGlyph.value;
-    return g ? g.bytes.length : bytesPerGlyph(cellW.value, cellH.value, mode.value);
+    return g ? g.bytes.length : bytesPerGlyph(displayW.value, displayH.value, mode.value);
   });
 
-  function togglePixel(x: number, y: number) {
+  // ---------- 修点编辑：拖拽笔画 + 撤销/重做 ----------
+  interface EditEntry { key: string; before: Uint8Array | null; after: Uint8Array }
+  const undoStack = ref<EditEntry[]>([]);
+  const redoStack = ref<EditEntry[]>([]);
+  const canUndo = computed(() => undoStack.value.length > 0);
+  const canRedo = computed(() => redoStack.value.length > 0);
+  let strokeKey: string | null = null;
+  let strokeBefore: Uint8Array | null = null;
+
+  function currentEditTarget(): { key: string; w: number; h: number; pixels: Uint8Array } | null {
     const g = currentGlyph.value;
-    if (!g) return;
-    const { width: w, height: h } = g.bitmap;
-    if (x < 0 || y < 0 || x >= w || y >= h) return;
-    const key = editKey(g.char, w, h, editSrc());
+    if (!g) return null;
+    return { key: editKey(g.char, g.bitmap.width, g.bitmap.height, editSrc()), w: g.bitmap.width, h: g.bitmap.height, pixels: g.bitmap.pixels };
+  }
+  function ensureOverlay(key: string, pixels: Uint8Array): Uint8Array {
     let arr = edits.value.get(key);
-    if (!arr) { arr = new Uint8Array(g.bitmap.pixels); edits.value.set(key, arr); }
-    arr[y * w + x] = arr[y * w + x] ? 0 : 1;
-    // 触发响应
+    if (!arr || arr.length !== pixels.length) { arr = new Uint8Array(pixels); edits.value.set(key, arr); }
+    return arr;
+  }
+  function commitEntry(key: string, before: Uint8Array | null) {
+    const cur = edits.value.get(key);
+    const after = cur ? new Uint8Array(cur) : null;
+    if (before && after && before.every((v, i) => v === after[i])) return;
+    if (!before && !after) return;
+    undoStack.value.push({ key, before, after });
+    if (undoStack.value.length > 60) undoStack.value.shift();
+    redoStack.value = [];
+  }
+  /** 按下开始一笔：记录笔画前快照。 */
+  function beginStroke() {
+    const t = currentEditTarget();
+    if (!t) return;
+    strokeKey = t.key;
+    const cur = edits.value.get(t.key);
+    strokeBefore = cur ? new Uint8Array(cur) : null;
+  }
+  /** 笔画内画/擦单个像素（val 由首像素决定）。 */
+  function paintPixel(x: number, y: number, val: 0 | 1) {
+    const t = currentEditTarget();
+    if (!t || x < 0 || y < 0 || x >= t.w || y >= t.h) return;
+    const arr = ensureOverlay(t.key, t.pixels);
+    arr[y * t.w + x] = val;
     edits.value = new Map(edits.value);
   }
-
+  /** 抬起结束一笔：入撤销栈。 */
+  function endStroke() {
+    if (strokeKey == null) return;
+    commitEntry(strokeKey, strokeBefore);
+    strokeKey = null; strokeBefore = null;
+  }
+  /** 单击修点（兼容旧入口）。 */
+  function togglePixel(x: number, y: number) {
+    const bmp = previewBitmap.value;
+    if (!bmp) return;
+    const val = bmp.pixels[y * bmp.width + x] ? 0 : 1;
+    beginStroke();
+    paintPixel(x, y, val as 0 | 1);
+    endStroke();
+  }
+  /** 整幅替换当前字修点（平移/翻转/粘贴/逆向载入共用），可撤销。 */
+  function applyPixels(pixels: Uint8Array) {
+    const t = currentEditTarget();
+    if (!t || pixels.length !== t.pixels.length) return false;
+    const cur = edits.value.get(t.key);
+    const before = cur ? new Uint8Array(cur) : null;
+    edits.value.set(t.key, new Uint8Array(pixels));
+    edits.value = new Map(edits.value);
+    commitEntry(t.key, before);
+    return true;
+  }
+  function undo() {
+    const e = undoStack.value.pop();
+    if (!e) return;
+    if (e.before) edits.value.set(e.key, new Uint8Array(e.before));
+    else edits.value.delete(e.key);
+    edits.value = new Map(edits.value);
+    redoStack.value.push(e);
+  }
+  function redo() {
+    const e = redoStack.value.pop();
+    if (!e) return;
+    if (e.after) edits.value.set(e.key, new Uint8Array(e.after));
+    else edits.value.delete(e.key);
+    edits.value = new Map(edits.value);
+    undoStack.value.push(e);
+  }
+  function shiftPixels(dx: number, dy: number) {
+    const g = currentGlyph.value;
+    if (g) applyPixels(shiftBitmap(g.bitmap, dx, dy).pixels);
+  }
+  function flipPixels(axis: 'h' | 'v') {
+    const g = currentGlyph.value;
+    if (g) applyPixels(flipBitmap(g.bitmap, axis).pixels);
+  }
+  const glyphClipboard = ref<{ w: number; h: number; pixels: Uint8Array } | null>(null);
+  function copyGlyph() {
+    const g = currentGlyph.value;
+    if (g) glyphClipboard.value = { w: g.bitmap.width, h: g.bitmap.height, pixels: new Uint8Array(g.bitmap.pixels) };
+  }
+  function pasteGlyph(): boolean {
+    const c = glyphClipboard.value;
+    const g = currentGlyph.value;
+    if (!c || !g || c.w !== g.bitmap.width || c.h !== g.bitmap.height) return false;
+    return applyPixels(new Uint8Array(c.pixels));
+  }
+  /** 逆向校验：把反解点阵载入主画布作为修点。 */
+  function loadBitmapAsEdit(bmp: Bitmap): boolean {
+    const g = currentGlyph.value;
+    if (!g || bmp.width !== g.bitmap.width || bmp.height !== g.bitmap.height) return false;
+    return applyPixels(new Uint8Array(bmp.pixels));
+  }
   function clearEdit() {
     const g = currentGlyph.value;
     if (!g) return;
-    edits.value.delete(editKey(g.char, g.bitmap.width, g.bitmap.height, editSrc()));
+    const key = editKey(g.char, g.bitmap.width, g.bitmap.height, editSrc());
+    const cur = edits.value.get(key);
+    edits.value.delete(key);
     edits.value = new Map(edits.value);
+    commitEntry(key, cur ? new Uint8Array(cur) : null);
   }
 
   // 批量结果
@@ -146,7 +288,8 @@ export const useStudio = defineStore('studio', () => {
   async function refreshAll() {
     const token = ++batchToken;
     if (imageMode.value) {
-      allGlyphs.value = currentGlyph.value ? [currentGlyph.value] : [];
+      allGlyphs.value = imageFrames.value.map((f) =>
+        finalize(f.name, { bitmap: frameBitmap(f), missing: false, fallback: false }, 'img'));
       batchProgress.value = 1; batching.value = false;
       return;
     }
@@ -155,27 +298,15 @@ export const useStudio = defineStore('studio', () => {
     const entry = getFont(fontId.value);
     const list = chars.value;
     const out: GlyphResult[] = [];
-    const opts = layoutOpts();
-    const po = packOpts.value;
     const chunk = 120;
     for (let i = 0; i < list.length; i++) {
       const char = list[i];
-      let g: GlyphResult;
-      if (entry.kind === 'webfont') {
-        await ensureWebfontChar(entry, char);
-        const w = halfWidthAscii.value && char.codePointAt(0)! <= 0x7e ? Math.max(1, Math.round(cellW.value / 2)) : cellW.value;
-        const r = renderWebfontBitmap(entry, char, w, cellH.value, threshold.value);
-        g = { char, unicode: char.codePointAt(0)!, bitmap: r.bitmap, bytes: pack(r.bitmap, po), missing: r.missing };
-      } else {
-        g = makeGlyph(entry.source!, char, cellW.value, cellH.value, po, opts);
+      if (entry.kind === 'webfont') await ensureWebfontChar(entry, char);
+      if (fallbackFontId.value) {
+        const fb = getFont(fallbackFontId.value);
+        if (fb.kind === 'webfont') await ensureWebfontChar(fb, char);
       }
-      const key = editKey(char, g.bitmap.width, g.bitmap.height);
-      const override = edits.value.get(key);
-      if (override && override.length === g.bitmap.pixels.length) {
-        g.bitmap.pixels.set(override);
-        g.bytes = pack(g.bitmap, po);
-      }
-      out.push(g);
+      out.push(finalize(char, renderBase(char), fontId.value));
       if (i % chunk === 0) {
         batchProgress.value = i / Math.max(1, list.length);
         await new Promise((r) => setTimeout(r, 0));
@@ -190,13 +321,19 @@ export const useStudio = defineStore('studio', () => {
 
   const exportOptions = computed(() => ({
     format: format.value,
-    fontName: imageMode.value ? `图片 ${imageRaw.value!.name}` : getFont(fontId.value).name,
-    width: cellW.value,
-    height: cellH.value,
+    fontName: imageMode.value ? `图片 ${imageRaw.value?.name ?? ''}` : getFont(fontId.value).name,
+    width: displayW.value,
+    height: displayH.value,
     pack: packOpts.value,
     withIndex: withIndex.value,
     bytesPerLine: bytesPerLine.value,
     arrayName: arrayName.value,
+    hexCase: hexCase.value,
+    sort: sortOrder.value,
+    withExample: withExample.value,
+    frames: imageFrames.value.length > 1
+      ? imageFrames.value.map((f) => ({ name: f.name, delayMs: f.delayMs ?? 100 }))
+      : undefined,
   }));
 
   const codeText = computed(() => {
@@ -214,6 +351,31 @@ export const useStudio = defineStore('studio', () => {
       ? (currentGlyph.value?.bytes.length ?? 0)
       : allGlyphs.value.reduce((s, g) => s + g.bytes.length, 0));
 
+  // Flash 占用估算：数据字节 + 索引表（32 位指针 4 + Unicode 4 + 下标 2，对齐按 12）+ UTF-8 字符串
+  const glyphCount = computed(() =>
+    codeScope.value === 'current' ? (currentGlyph.value ? 1 : 0) : (batching.value ? chars.value.length : allGlyphs.value.length));
+  const indexBytes = computed(() => {
+    if (!withIndex.value) return 0;
+    const list = codeScope.value === 'current' ? [currentChar.value] : chars.value;
+    const enc = new TextEncoder();
+    const utf8 = list.reduce((s, c) => s + (c ? enc.encode(c).length : 0), 0);
+    return glyphCount.value * 12 + utf8;
+  });
+  const flashKB = computed(() => (totalBytes.value + indexBytes.value) / 1024);
+
+  /** 字符字形来源：ok=主字体 / fallback=回退补齐 / missing=缺失。 */
+  function charState(char: string): 'ok' | 'fallback' | 'missing' {
+    if (imageMode.value) return 'ok';
+    const e = getFont(fontId.value);
+    if (e.kind === 'webfont' || !e.source) return 'ok';
+    if (fontHasGlyph(e.source, char)) return 'ok';
+    if (fallbackFontId.value && fallbackFontId.value !== fontId.value) {
+      const fb = getFont(fallbackFontId.value);
+      if (fb.kind !== 'webfont' && fb.source && fontHasGlyph(fb.source, char)) return 'fallback';
+    }
+    return 'missing';
+  }
+
   // 参数变化时，若处于“全部”视图则重算
   let debounce: any = null;
   function scheduleRefresh() {
@@ -221,11 +383,17 @@ export const useStudio = defineStore('studio', () => {
     clearTimeout(debounce);
     debounce = setTimeout(() => refreshAll(), 220);
   }
-  watch([charsetText, fontId, cellW, cellH, halfWidthAscii, offsetX, offsetY, scale, threshold, mode, bitOrder, polarity, edits, imageRaw, imageInvert, imageFit], scheduleRefresh, { deep: true });
+  const paramWatch = [charsetText, fontId, fallbackFontId, cellW, cellH, halfWidthAscii, offsetX, offsetY, scale, threshold, mode, bitOrder, polarity, rotation, mirror, edits, imageFrames, imageInvert, imageFit, imageDither, imageBrightness, imageContrast, imageAutoCrop];
+  watch(paramWatch, scheduleRefresh, { deep: true });
   // 编辑文本 / 应用预设时退出图片模式
-  watch(charsetText, () => { if (imageRaw.value) imageRaw.value = null; });
+  watch(charsetText, () => { if (imageMode.value) imageFrames.value = []; });
   watch(codeScope, (v) => { if (v === 'all') refreshAll(); });
   watch(chars, (list) => { if (activeIndex.value >= list.length) activeIndex.value = Math.max(0, list.length - 1); });
+  // 尺寸上限保护（1–256）
+  watch([cellW, cellH], () => {
+    cellW.value = Math.min(256, Math.max(1, Math.round(cellW.value) || 1));
+    cellH.value = Math.min(256, Math.max(1, Math.round(cellH.value) || 1));
+  });
   // 在线 webfont：选择时预载，切换字符时按需加载子集
   watch(fontId, (id) => {
     const e = getFont(id);
@@ -254,20 +422,98 @@ export const useStudio = defineStore('studio', () => {
     download(`${arrayName.value}.bin`, generateBin(glyphs));
   }
 
-  function setImage(img: LoadedImage | null) { imageRaw.value = img; activeIndex.value = 0; }
-  function clearImage() { imageRaw.value = null; }
+  function setImage(img: LoadedImage | null) { setImageFrames(img ? [img] : []); }
+  function setImageFrames(list: LoadedImage[]) { imageFrames.value = list; activeIndex.value = 0; }
+  function clearImage() { imageFrames.value = []; }
+
+  // ---------- 工程保存/恢复 + localStorage 草稿 ----------
+  function projectJSON(includeImage = true) {
+    const framesPx = imageFrames.value.reduce((s, f) => s + f.gray.length, 0);
+    return {
+      app: 'oled-glyph-studio', version: 1,
+      charsetText: charsetText.value, fontId: fontId.value, fallbackFontId: fallbackFontId.value,
+      cellW: cellW.value, cellH: cellH.value, halfWidthAscii: halfWidthAscii.value,
+      offsetX: offsetX.value, offsetY: offsetY.value, scale: scale.value, threshold: threshold.value,
+      rotation: rotation.value, mirror: mirror.value,
+      mode: mode.value, bitOrder: bitOrder.value, polarity: polarity.value,
+      format: format.value, withIndex: withIndex.value, bytesPerLine: bytesPerLine.value,
+      arrayName: arrayName.value, hexCase: hexCase.value, sort: sortOrder.value, withExample: withExample.value,
+      imageInvert: imageInvert.value, imageFit: imageFit.value, imageDither: imageDither.value,
+      imageBrightness: imageBrightness.value, imageContrast: imageContrast.value, imageAutoCrop: imageAutoCrop.value,
+      edits: Array.from(edits.value.entries()).map(([key, px]) => ({ key, pixels: Array.from(px) })),
+      frames: includeImage && framesPx <= 2_000_000
+        ? imageFrames.value.map((f) => ({ name: f.name, width: f.width, height: f.height, delayMs: f.delayMs ?? 100, gray: Array.from(f.gray) }))
+        : [],
+    };
+  }
+  function importProject(text: string): boolean {
+    const o = JSON.parse(text);
+    if (o?.app !== 'oled-glyph-studio') throw new Error('不是取模台工程文件');
+    charsetText.value = String(o.charsetText ?? charsetText.value);
+    if (getFont(o.fontId).id === o.fontId) fontId.value = o.fontId;
+    fallbackFontId.value = typeof o.fallbackFontId === 'string' ? o.fallbackFontId : '';
+    cellW.value = o.cellW ?? 16; cellH.value = o.cellH ?? 16;
+    halfWidthAscii.value = !!o.halfWidthAscii;
+    offsetX.value = o.offsetX ?? 0; offsetY.value = o.offsetY ?? 0;
+    scale.value = o.scale ?? 1; threshold.value = o.threshold ?? 0.5;
+    rotation.value = ([0, 90, 180, 270] as number[]).includes(o.rotation) ? o.rotation : 0;
+    mirror.value = !!o.mirror;
+    if (['row', 'col', 'pageV', 'bandH'].includes(o.mode)) mode.value = o.mode;
+    if (['msb', 'lsb'].includes(o.bitOrder)) bitOrder.value = o.bitOrder;
+    if (['yin', 'yang'].includes(o.polarity)) polarity.value = o.polarity;
+    if (typeof o.format === 'string') format.value = o.format;
+    withIndex.value = o.withIndex !== false;
+    bytesPerLine.value = o.bytesPerLine ?? 16;
+    arrayName.value = String(o.arrayName ?? 'Font16x16');
+    hexCase.value = o.hexCase === 'lower' ? 'lower' : 'upper';
+    sortOrder.value = o.sort === 'unicode' ? 'unicode' : 'input';
+    withExample.value = !!o.withExample;
+    imageInvert.value = !!o.imageInvert;
+    if (['contain', 'stretch', 'cover'].includes(o.imageFit)) imageFit.value = o.imageFit;
+    if (['threshold', 'floyd', 'atkinson', 'bayer'].includes(o.imageDither)) imageDither.value = o.imageDither;
+    imageBrightness.value = o.imageBrightness ?? 0;
+    imageContrast.value = o.imageContrast ?? 0;
+    imageAutoCrop.value = !!o.imageAutoCrop;
+    edits.value = new Map((o.edits ?? []).map((e: any) => [String(e.key), new Uint8Array(e.pixels)]));
+    imageFrames.value = (o.frames ?? []).map((f: any) => ({ name: String(f.name), width: f.width, height: f.height, delayMs: f.delayMs ?? 100, gray: new Uint8Array(f.gray) }));
+    activeIndex.value = 0;
+    undoStack.value = []; redoStack.value = [];
+    return true;
+  }
+  function exportProject() {
+    download('oled-glyph-project.json', JSON.stringify(projectJSON(), null, 2), 'application/json');
+  }
+  const autoDraft = ref(hasLS && localStorage.getItem(DRAFT_ON_KEY) === '1');
+  watch(autoDraft, (v) => { if (hasLS) localStorage.setItem(DRAFT_ON_KEY, v ? '1' : '0'); });
+  let draftTimer: any = null;
+  watch([...paramWatch, format, withIndex, bytesPerLine, arrayName, hexCase, sortOrder, withExample], () => {
+    if (!autoDraft.value || !hasLS) return;
+    clearTimeout(draftTimer);
+    draftTimer = setTimeout(() => {
+      try { localStorage.setItem(DRAFT_KEY, JSON.stringify(projectJSON())); } catch { /* 配额满忽略 */ }
+    }, 900);
+  }, { deep: true });
+  if (autoDraft.value && hasLS) {
+    const draft = localStorage.getItem(DRAFT_KEY);
+    if (draft) { try { importProject(draft); } catch { /* 草稿损坏忽略 */ } }
+  }
 
   return {
-    fontId, charsetText, chars, activeIndex, currentChar,
-    imageRaw, imageInvert, imageFit, imageMode, imageBitmap, setImage, clearImage,
-    cellW, cellH, halfWidthAscii, offsetX, offsetY, scale, threshold,
+    fontId, fallbackFontId, charsetText, chars, activeIndex, currentChar,
+    imageRaw, imageFrames, imageInvert, imageFit, imageDither, imageBrightness, imageContrast, imageAutoCrop,
+    imageMode, imageBitmap, setImage, setImageFrames, clearImage,
+    cellW, cellH, displayW, displayH, halfWidthAscii, offsetX, offsetY, scale, threshold,
+    rotation, mirror,
     mode, bitOrder, polarity, packOpts,
     zoom, showGrid, showOutline, mobileTab,
-    format, withIndex, bytesPerLine, arrayName, codeScope,
+    format, withIndex, bytesPerLine, arrayName, codeScope, hexCase, sortOrder, withExample,
     currentGlyph, previewBitmap, currentBytesPerGlyph,
-    togglePixel, clearEdit,
+    togglePixel, clearEdit, beginStroke, paintPixel, endStroke,
+    undo, redo, canUndo, canRedo, shiftPixels, flipPixels,
+    glyphClipboard, copyGlyph, pasteGlyph, loadBitmapAsEdit,
     allGlyphs, batchProgress, batching, refreshAll,
-    codeText, totalBytes, exportOptions,
-    applyPreset, download, exportBin,
+    codeText, totalBytes, indexBytes, flashKB, glyphCount, exportOptions,
+    charState, applyPreset, download, exportBin,
+    projectJSON, importProject, exportProject, autoDraft,
   };
 });

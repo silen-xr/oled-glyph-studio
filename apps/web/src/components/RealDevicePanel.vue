@@ -1,19 +1,20 @@
 <script setup lang="ts">
-import { ref, watch, onMounted, computed } from 'vue';
+import { ref, watch, onMounted, onBeforeUnmount, computed } from 'vue';
 import { useStudio } from '../store';
 
 const studio = useStudio();
 
-type ScreenId = '0.96' | '1.3';
-/** 常见 128×64 模组典型物理参数（显示区/间距取自公开规格书，基板为常见 4 针 I2C 板近似值） */
-const SPECS: Record<ScreenId, { board: [number, number]; active: [number, number]; pitch: number; driver: string }> = {
-  '0.96': { board: [27, 27], active: [21.74, 10.86], pitch: 0.17, driver: 'SSD1306 / SSD1315' },
-  '1.3': { board: [35, 34], active: [29.42, 14.70], pitch: 0.23, driver: 'SH1106（部分 SSD1306）' },
+type ScreenId = '0.96' | '1.3' | '0.91';
+/** 常见模组典型物理参数（显示区/间距取自公开规格书，基板为常见 4 针 I2C 板近似值） */
+const SPECS: Record<ScreenId, { board: [number, number]; active: [number, number]; pitch: number; driver: string; rows: number }> = {
+  '0.96': { board: [27, 27], active: [21.74, 10.86], pitch: 0.17, driver: 'SSD1306 / SSD1315', rows: 64 },
+  '1.3': { board: [35, 34], active: [29.42, 14.70], pitch: 0.23, driver: 'SH1106（部分 SSD1306）', rows: 64 },
+  '0.91': { board: [38, 12], active: [22.38, 5.58], pitch: 0.175, driver: 'SSD1306', rows: 32 },
 };
 const screen = ref<ScreenId>('0.96');
 const spec = computed(() => SPECS[screen.value]);
+const dualColor = ref(false);
 const canvas = ref<HTMLCanvasElement | null>(null);
-const S = 6; // 画布比例：6 px / mm，两种屏幕按真实物理尺寸等比呈现
 
 function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath();
@@ -28,9 +29,12 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
 function draw() {
   const cv = canvas.value;
   if (!cv) return;
-  const { board, active, pitch } = spec.value;
+  const { board, active, pitch, rows } = spec.value;
   const [bw, bh] = board;
   const [aw, ah] = active;
+  // 物理等比：6 px/mm 上限，窄栏时自动降比例保证放得下
+  const avail = (cv.parentElement?.clientWidth ?? 252) - 4;
+  const S = Math.max(3, Math.min(6, Math.floor(avail / bw)));
   const cssW = bw * S, cssH = bh * S;
   const dpr = window.devicePixelRatio || 1;
   cv.width = Math.round(cssW * dpr);
@@ -74,13 +78,13 @@ function draw() {
   ctx.strokeStyle = '#39404d';
   ctx.strokeRect(gx + 0.5, gy + 0.5, aw * S - 1, ah * S - 1);
 
-  // 128×64 像素：未点亮近黑，点亮带辉光；当前字模居中放置
+  // 128×rows 像素：未点亮近黑，点亮带辉光；当前字模居中放置
   const pitchPx = (aw / 128) * S;
   const dotPx = pitch * 0.87 * S;
   const inset = (pitchPx - dotPx) / 2;
   const bmp = studio.previewBitmap;
   const ox = bmp ? Math.floor((128 - bmp.width) / 2) : 0;
-  const oy = bmp ? Math.floor((64 - bmp.height) / 2) : 0;
+  const oy = bmp ? Math.floor((rows - bmp.height) / 2) : 0;
   const litAt = (x: number, y: number): boolean => {
     if (!bmp) return false;
     const bx = x - ox, by = y - oy;
@@ -88,30 +92,42 @@ function draw() {
     return !!bmp.pixels[by * bmp.width + bx];
   };
   ctx.fillStyle = '#0c1016';
-  for (let y = 0; y < 64; y++) {
+  for (let y = 0; y < rows; y++) {
     for (let x = 0; x < 128; x++) {
       if (!litAt(x, y)) ctx.fillRect(gx + x * pitchPx + inset, gy + y * pitchPx + inset, dotPx, dotPx);
     }
   }
-  ctx.save();
-  ctx.shadowColor = '#38bdf8';
-  ctx.shadowBlur = 3;
-  ctx.fillStyle = '#8be0ff';
-  for (let y = 0; y < 64; y++) {
-    for (let x = 0; x < 128; x++) {
-      if (litAt(x, y)) ctx.fillRect(gx + x * pitchPx + inset, gy + y * pitchPx + inset, dotPx, dotPx);
+  const dual = dualColor.value && rows === 64;
+  const paint = (color: string, glow: string, test: (x: number, y: number) => boolean) => {
+    ctx.save();
+    ctx.shadowColor = glow;
+    ctx.shadowBlur = 3;
+    ctx.fillStyle = color;
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < 128; x++) {
+        if (litAt(x, y) && test(x, y)) ctx.fillRect(gx + x * pitchPx + inset, gy + y * pitchPx + inset, dotPx, dotPx);
+      }
     }
+    ctx.restore();
+  };
+  if (dual) {
+    // 黄蓝双色屏：上 16 行黄、下 48 行蓝
+    paint('#ffd75e', '#f59e0b', (_x, y) => y < 16);
+    paint('#8be0ff', '#38bdf8', (_x, y) => y >= 16);
+  } else {
+    paint('#8be0ff', '#38bdf8', () => true);
   }
-  ctx.restore();
 
   // 丝印
   ctx.fillStyle = 'rgba(255,255,255,.78)';
-  ctx.font = '600 7px ' + '-apple-system, "Segoe UI", sans-serif';
-  ctx.fillText(screen.value + '" 128×64', 3 * S, cssH - 2.4 * S);
+  ctx.font = '600 7px -apple-system, "Segoe UI", sans-serif';
+  ctx.fillText(`${screen.value}" 128×${rows}`, 3 * S, cssH - 2.4 * S);
 }
 
-onMounted(draw);
-watch([() => studio.previewBitmap, screen], draw);
+const onResize = () => draw();
+onMounted(() => { draw(); window.addEventListener('resize', onResize); });
+onBeforeUnmount(() => window.removeEventListener('resize', onResize));
+watch([() => studio.previewBitmap, screen, dualColor], draw);
 </script>
 
 <template>
@@ -121,7 +137,14 @@ watch([() => studio.previewBitmap, screen], draw);
       <div class="segmented sm">
         <button :class="{ active: screen === '0.96' }" @click="screen = '0.96'">0.96 寸</button>
         <button :class="{ active: screen === '1.3' }" @click="screen = '1.3'">1.3 寸</button>
+        <button :class="{ active: screen === '0.91' }" @click="screen = '0.91'">0.91 寸</button>
       </div>
+    </div>
+    <div class="realdevice-head" style="margin-bottom:6px">
+      <label class="toggle" :class="{ on: dualColor }" @click="spec.rows === 64 && (dualColor = !dualColor)" :title="spec.rows === 64 ? '上 16 行黄、下 48 行蓝' : '128×32 屏无双色分区'">
+        <span class="track"></span><span class="lbl">黄蓝双色</span>
+      </label>
+      <span class="hint-text">128×{{ spec.rows }}</span>
     </div>
     <canvas ref="canvas" class="realdevice-canvas" aria-label="OLED 实机效果预览"></canvas>
     <div class="hint-text realdevice-info">

@@ -7,6 +7,8 @@ export * from './layout.js';
 export * from './charset.js';
 export * from './export.js';
 export * from './image.js';
+export * from './transform.js';
+export * from './gif.js';
 
 import { pack } from './pack.js';
 import { renderGlyph, type FontSource, type GlyphLayoutOptions } from './layout.js';

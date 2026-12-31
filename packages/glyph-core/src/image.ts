@@ -1,7 +1,7 @@
 import { createBitmap, type Bitmap } from './types.js';
 
 /**
- * 图片取模：灰度 → 阈值二值化 → 缩放/适配到目标点阵。
+ * 图片取模：灰度 → 预处理（裁白边/亮度/对比度）→ 缩放适配 → 二值化（阈值/抖动）。
  * 纯 TS、零 DOM：解码（Canvas/原生）在应用层完成，这里只接收灰度数组，
  * 保证三端（HTML/Windows/Linux）逐位一致。
  */
@@ -18,17 +18,28 @@ export function grayFromRGBA(rgba: Uint8ClampedArray | Uint8Array, width: number
   return gray;
 }
 
-export type ImageFit = 'contain' | 'stretch';
+export type ImageFit = 'contain' | 'stretch' | 'cover';
+
+/** 二值化算法：阈值 / Floyd-Steinberg / Atkinson / Bayer 4×4 有序抖动。 */
+export type DitherAlgo = 'threshold' | 'floyd' | 'atkinson' | 'bayer';
 
 export interface ImageToBitmapOptions {
   targetW: number;
   targetH: number;
-  /** 二值化阈值：暗度(1-灰/255) >= threshold 记为亮点 1。默认 0.5。 */
+  /** 二值化阈值：暗度(1-灰/255) >= threshold 记为亮点 1。默认 0.5。抖动时作为误差扩散/有序抖动的中心阈值。 */
   threshold?: number;
   /** 反色：亮点/背景互换。 */
   invert?: boolean;
-  /** contain=等比居中留白；stretch=拉伸铺满。默认 contain。 */
+  /** contain=等比居中留白；stretch=拉伸铺满；cover=等比铺满裁切。默认 contain。 */
   fit?: ImageFit;
+  /** 二值化算法，默认 threshold（与历史行为逐位一致）。 */
+  dither?: DitherAlgo;
+  /** 亮度 -100..100（线性叠加），默认 0。 */
+  brightness?: number;
+  /** 对比度 -100..100（围绕 128 线性拉伸），默认 0。 */
+  contrast?: number;
+  /** 自动裁剪四周近白边（灰度 > 248 视为白边），默认 false。 */
+  autoCrop?: boolean;
 }
 
 /** 盒式（面积平均）采样源灰度区间 [a,b)，至少覆盖 1 像素。 */
@@ -44,6 +55,46 @@ function boxAvg(gray: Uint8Array, srcW: number, srcH: number, x0: number, x1: nu
   return cnt ? sum / cnt : 255;
 }
 
+/** 裁剪近白边：返回内容包围盒子图；全白时原样返回。 */
+export function cropWhiteBorder(gray: Uint8Array, w: number, h: number): { gray: Uint8Array; width: number; height: number } {
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (gray[y * w + x] <= 248) {
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+      }
+    }
+  }
+  if (x1 < 0) return { gray, width: w, height: h };
+  const cw = x1 - x0 + 1, ch = y1 - y0 + 1;
+  const out = new Uint8Array(cw * ch);
+  for (let y = 0; y < ch; y++) out.set(gray.subarray((y + y0) * w + x0, (y + y0) * w + x0 + cw), y * cw);
+  return { gray: out, width: cw, height: ch };
+}
+
+/** 亮度/对比度调整（围绕中灰 128）。 */
+export function adjustGray(gray: Uint8Array, brightness: number, contrast: number): Uint8Array {
+  if (!brightness && !contrast) return gray;
+  const cf = (100 + contrast) / 100;
+  const b = brightness * 1.275;
+  const out = new Uint8Array(gray.length);
+  for (let i = 0; i < gray.length; i++) {
+    const v = (gray[i] - 128) * cf + 128 + b;
+    out[i] = v < 0 ? 0 : v > 255 ? 255 : Math.round(v);
+  }
+  return out;
+}
+
+const BAYER4 = [
+  0, 8, 2, 10,
+  12, 4, 14, 6,
+  3, 11, 1, 9,
+  15, 7, 13, 5,
+];
+
 /** 将灰度图转换为目标尺寸的单色点阵（1=点亮/墨迹）。 */
 export function imageToBitmap(
   gray: Uint8Array,
@@ -55,31 +106,69 @@ export function imageToBitmap(
   const threshold = opts.threshold ?? 0.5;
   const invert = opts.invert ?? false;
   const fit = opts.fit ?? 'contain';
-  const bmp = createBitmap(targetW, targetH);
+  const dither = opts.dither ?? 'threshold';
+
+  let src = gray, sw = srcW, sh = srcH;
+  if (opts.autoCrop) {
+    const c = cropWhiteBorder(src, sw, sh);
+    src = c.gray; sw = c.width; sh = c.height;
+  }
+  src = adjustGray(src, opts.brightness ?? 0, opts.contrast ?? 0);
 
   let offX = 0, offY = 0, invX: number, invY: number;
   if (fit === 'stretch') {
-    invX = srcW / targetW; invY = srcH / targetH;
+    invX = sw / targetW; invY = sh / targetH;
   } else {
-    const s = Math.min(targetW / srcW, targetH / srcH);
+    const s = fit === 'cover' ? Math.max(targetW / sw, targetH / sh) : Math.min(targetW / sw, targetH / sh);
     invX = 1 / s; invY = 1 / s;
-    offX = (targetW - srcW * s) / 2;
-    offY = (targetH - srcH * s) / 2;
+    offX = (targetW - sw * s) / 2;
+    offY = (targetH - sh * s) / 2;
   }
 
+  // 目标分辨率暗度场（0=白,1=黑），留白区域视为白底
+  const dark = new Float32Array(targetW * targetH);
   for (let y = 0; y < targetH; y++) {
     for (let x = 0; x < targetW; x++) {
       const sx0 = (x - offX) * invX, sx1 = (x + 1 - offX) * invX;
       const sy0 = (y - offY) * invY, sy1 = (y + 1 - offY) * invY;
-      let avg = 255; // 留白区域视为白底
-      if (sx1 > 0 && sx0 < srcW && sy1 > 0 && sy0 < srcH) {
-        avg = boxAvg(gray, srcW, srcH, sx0, sx1, sy0, sy1);
+      let avg = 255;
+      if (sx1 > 0 && sx0 < sw && sy1 > 0 && sy0 < sh) {
+        avg = boxAvg(src, sw, sh, sx0, sx1, sy0, sy1);
       }
-      const darkness = 1 - avg / 255;
-      let lit = darkness >= threshold ? 1 : 0;
-      if (invert) lit = lit ? 0 : 1;
-      bmp.pixels[y * targetW + x] = lit;
+      dark[y * targetW + x] = 1 - avg / 255;
     }
   }
+
+  const bmp = createBitmap(targetW, targetH);
+  const lit = bmp.pixels;
+  if (dither === 'threshold') {
+    for (let i = 0; i < dark.length; i++) lit[i] = dark[i] >= threshold ? 1 : 0;
+  } else if (dither === 'bayer') {
+    for (let y = 0; y < targetH; y++) {
+      for (let x = 0; x < targetW; x++) {
+        const t = threshold - 0.5 + (BAYER4[(y & 3) * 4 + (x & 3)] + 0.5) / 16;
+        lit[y * targetW + x] = dark[y * targetW + x] >= t ? 1 : 0;
+      }
+    }
+  } else {
+    // 误差扩散：Floyd-Steinberg / Atkinson
+    const spread: Array<[number, number, number]> = dither === 'floyd'
+      ? [[1, 0, 7 / 16], [-1, 1, 3 / 16], [0, 1, 5 / 16], [1, 1, 1 / 16]]
+      : [[1, 0, 1 / 8], [2, 0, 1 / 8], [-1, 1, 1 / 8], [0, 1, 1 / 8], [1, 1, 1 / 8], [0, 2, 1 / 8]];
+    for (let y = 0; y < targetH; y++) {
+      for (let x = 0; x < targetW; x++) {
+        const i = y * targetW + x;
+        const d = dark[i];
+        const on = d >= threshold ? 1 : 0;
+        lit[i] = on;
+        const err = d - on;
+        for (const [dx, dy, wgt] of spread) {
+          const nx = x + dx, ny = y + dy;
+          if (nx >= 0 && nx < targetW && ny < targetH) dark[ny * targetW + nx] += err * wgt;
+        }
+      }
+    }
+  }
+  if (invert) for (let i = 0; i < lit.length; i++) lit[i] = lit[i] ? 0 : 1;
   return bmp;
 }

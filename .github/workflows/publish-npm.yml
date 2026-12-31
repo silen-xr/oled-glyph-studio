@@ -6,7 +6,6 @@ on:
 
 jobs:
   publish:
-    if: ${{ secrets.NPM_TOKEN != '' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -16,6 +15,9 @@ jobs:
           registry-url: https://registry.npmjs.org
       - run: npm ci
       - run: npm run build:core
-      - run: npm publish -w @liushajishu/glyph-core --access public
+      - name: Publish to npm (skipped when NPM_TOKEN secret absent)
+        if: env.NPM_TOKEN != ''
+        run: npm publish -w @liushajishu/glyph-core --access public
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}

@@ -145,7 +145,7 @@ watch(
         <span class="preview-char">{{ studio.currentChar === ' ' ? '␣' : studio.currentChar }}</span>
         <button class="nav-btn" @click="next" :disabled="studio.activeIndex>=studio.chars.length-1">›</button>
       </div>
-      <span class="preview-meta" v-if="studio.currentGlyph">
+      <span class="preview-meta badge-meta" v-if="studio.currentGlyph">
         {{ studio.imageMode ? '图片' : 'U+' + studio.currentGlyph.unicode.toString(16).toUpperCase().padStart(4,'0') }}
         · {{ studio.currentGlyph.bitmap.width }}×{{ studio.currentGlyph.bitmap.height }}
         · {{ studio.currentBytesPerGlyph }}B

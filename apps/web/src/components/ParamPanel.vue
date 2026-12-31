@@ -312,7 +312,7 @@ function loadToCanvas() {
         <div v-if="studio.batching" class="progress" style="margin-bottom:8px"><i :style="{width:(studio.batchProgress*100)+'%'}"></i></div>
         <textarea class="code-output" readonly :value="studio.codeText" spellcheck="false"></textarea>
         <div class="hint-text" style="margin-top:6px">
-          Flash 估算：数据 {{ studio.totalBytes }} B（{{ (studio.totalBytes / 1024).toFixed(2) }} KB）＋索引约 {{ studio.indexBytes }} B ≈ {{ studio.flashKB.toFixed(2) }} KB
+          Flash 估算：单字 {{ studio.singleBytes }} B ｜ 全字库 {{ studio.fontTotalBytes }} B（{{ (studio.fontTotalBytes / 1024).toFixed(2) }} KB）＋索引约 {{ studio.indexBytes }} B ≈ {{ studio.flashKB.toFixed(2) }} KB
         </div>
         <div class="code-actions">
           <button class="btn primary sm" @click="copyCode">复制</button>

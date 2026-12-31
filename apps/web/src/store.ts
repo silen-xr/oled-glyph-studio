@@ -2,7 +2,7 @@ import { defineStore } from 'pinia';
 import { ref, computed, watch } from 'vue';
 import {
   makeGlyph, renderGlyph, pack, unpack, generateExport, generateBin,
-  buildCharset, PRESETS, bytesPerGlyph, imageToBitmap, cloneBitmap,
+  buildCharset, PRESETS, bytesPerGlyph, imageToBitmap, cloneBitmap, createBitmap,
   transformBitmap, shiftBitmap, flipBitmap, fontHasGlyph,
   type GlyphResult, type PackOptions, type ScanMode, type BitOrder, type Polarity,
   type Bitmap, type ExportFormat, type ImageFit, type DitherAlgo, type Rotation,
@@ -351,17 +351,27 @@ export const useStudio = defineStore('studio', () => {
       ? (currentGlyph.value?.bytes.length ?? 0)
       : allGlyphs.value.reduce((s, g) => s + g.bytes.length, 0));
 
-  // Flash 占用估算：数据字节 + 索引表（32 位指针 4 + Unicode 4 + 下标 2，对齐按 12）+ UTF-8 字符串
-  const glyphCount = computed(() =>
-    codeScope.value === 'current' ? (currentGlyph.value ? 1 : 0) : (batching.value ? chars.value.length : allGlyphs.value.length));
+  // Flash 占用估算：始终按【全部字库】口径 = 全字符数据字节 + 索引表 + UTF-8 字符串
+  const singleBytes = computed(() => currentGlyph.value?.bytes.length ?? 0);
+  const glyphCount = computed(() => (imageMode.value ? imageFrames.value.length : chars.value.length));
+  const fontTotalBytes = computed(() => {
+    if (imageMode.value) return imageFrames.value.length * bytesPerGlyph(displayW.value, displayH.value, mode.value);
+    if (codeScope.value === 'all' && !batching.value && allGlyphs.value.length)
+      return allGlyphs.value.reduce((s, g) => s + g.bytes.length, 0);
+    const rotSwap = rotation.value === 90 || rotation.value === 270;
+    return chars.value.reduce((s, ch) => {
+      const w = halfWidthAscii.value && ch.codePointAt(0)! <= 0x7e ? Math.max(1, Math.round(cellW.value / 2)) : cellW.value;
+      return s + bytesPerGlyph(rotSwap ? cellH.value : w, rotSwap ? w : cellH.value, mode.value);
+    }, 0);
+  });
   const indexBytes = computed(() => {
     if (!withIndex.value) return 0;
-    const list = codeScope.value === 'current' ? [currentChar.value] : chars.value;
+    const list = imageMode.value ? imageFrames.value.map((f) => f.name) : chars.value;
     const enc = new TextEncoder();
     const utf8 = list.reduce((s, c) => s + (c ? enc.encode(c).length : 0), 0);
-    return glyphCount.value * 12 + utf8;
+    return list.length * 12 + utf8;
   });
-  const flashKB = computed(() => (totalBytes.value + indexBytes.value) / 1024);
+  const flashKB = computed(() => (fontTotalBytes.value + indexBytes.value) / 1024);
 
   /** 字符字形来源：ok=主字体 / fallback=回退补齐 / missing=缺失。 */
   function charState(char: string): 'ok' | 'fallback' | 'missing' {
@@ -375,6 +385,138 @@ export const useStudio = defineStore('studio', () => {
     }
     return 'missing';
   }
+
+  // ---------- 实机屏幕与整屏排版 ----------
+  const screenId = ref<'0.96' | '1.3' | '0.91'>('0.96');
+  const screenRows = computed(() => (screenId.value === '0.91' ? 32 : 64));
+  const dualColor = ref(false);
+  const screenMode = ref<'single' | 'layout'>('single');
+  const layoutText = ref('流沙技术\n0123456789\n流沙 0123 技术');
+  const layoutWrap = ref(true);
+  const layoutX = ref(0);
+  const layoutY = ref(0);
+  const layoutGapX = ref(1);
+  const layoutGapY = ref(2);
+  const layoutAlign = ref<'left' | 'center' | 'right'>('left');
+  const layoutGuides = ref(false);
+
+  /** 排版用到的字：仅取当前字库内字符的真实打包结果（含修点/回退/旋转/阴阳/半宽）。 */
+  const layoutGlyphMap = computed<Map<string, GlyphResult>>(() => {
+    const m = new Map<string, GlyphResult>();
+    if (imageMode.value) return m;
+    const inSet = new Set(chars.value);
+    const need = Array.from(new Set(Array.from(layoutText.value.replace(/\n/g, ''))));
+    for (const ch of need) {
+      if (inSet.has(ch)) m.set(ch, finalize(ch, renderBase(ch), fontId.value));
+    }
+    return m;
+  });
+
+  /** 虚线占位框（缺字/不在字库）。 */
+  function drawDash(bmp: Bitmap, x: number, y: number, w: number, h: number) {
+    for (let yy = 0; yy < h; yy++) {
+      for (let xx = 0; xx < w; xx++) {
+        const border = xx === 0 || yy === 0 || xx === w - 1 || yy === h - 1;
+        if (!border || (xx + yy) % 4 >= 2) continue;
+        const px = x + xx, py = y + yy;
+        if (px >= 0 && py >= 0 && px < bmp.width && py < bmp.height) bmp.pixels[py * bmp.width + px] = 1;
+      }
+    }
+  }
+
+  /** 整屏虚拟显存：128×rows，逐字用导出字节反解后 blit，超屏裁剪并标记 overflow。 */
+  const layoutResult = computed(() => {
+    const W = 128, H = screenRows.value;
+    const bmp = createBitmap(W, H);
+    const missing: string[] = [];
+    const fontMissing: string[] = [];
+    let overflow = false;
+    const gapX = layoutGapX.value, gapY = layoutGapY.value;
+    const map = layoutGlyphMap.value;
+    const inSet = new Set(chars.value);
+    const rotSwap = rotation.value === 90 || rotation.value === 270;
+    const widthOf = (ch: string) => {
+      const g = map.get(ch);
+      if (g) return g.bitmap.width;
+      const w = halfWidthAscii.value && ch.codePointAt(0)! <= 0x7e ? Math.max(1, Math.round(cellW.value / 2)) : cellW.value;
+      return rotSwap ? cellH.value : w;
+    };
+    const heightOf = (ch: string) => map.get(ch)?.bitmap.height ?? (rotSwap ? cellW.value : cellH.value);
+    let y = layoutY.value;
+    for (const para of layoutText.value.split('\n')) {
+      const list = Array.from(para);
+      const lines: string[][] = [];
+      let cur: string[] = [];
+      let curW = 0;
+      for (const ch of list) {
+        const w = widthOf(ch);
+        const add = cur.length ? gapX + w : w;
+        if (layoutWrap.value && cur.length && curW + add > W) { lines.push(cur); cur = [ch]; curW = w; }
+        else { cur.push(ch); curW += add; }
+      }
+      if (cur.length) lines.push(cur);
+      if (!lines.length) { y += heightOf(' ') + gapY; continue; }
+      for (const line of lines) {
+        const lw = line.reduce((s, ch, i) => s + widthOf(ch) + (i ? gapX : 0), 0);
+        const lh = line.reduce((s, ch) => Math.max(s, heightOf(ch)), 1);
+        const base = layoutAlign.value === 'center' ? Math.floor((W - lw) / 2)
+          : layoutAlign.value === 'right' ? W - lw : 0;
+        let x = base + layoutX.value;
+        for (const ch of line) {
+          const w = widthOf(ch), h = heightOf(ch);
+          const g = map.get(ch) ?? null;
+          if (ch === ' ') {
+            // 空格：只占位前进，不画缺字框
+          } else if (!inSet.has(ch)) {
+            if (!missing.includes(ch)) missing.push(ch);
+            drawDash(bmp, x, y, w, h);
+          } else if (g && g.missing) {
+            if (!fontMissing.includes(ch)) fontMissing.push(ch);
+            drawDash(bmp, x, y, w, h);
+          } else if (g) {
+            // 复用打包字节反解的真实点阵 —— 所见即所烧录
+            const src = unpack(g.bytes, g.bitmap.width, g.bitmap.height, packOpts.value);
+            for (let yy = 0; yy < h; yy++) {
+              for (let xx = 0; xx < w; xx++) {
+                if (!src.pixels[yy * w + xx]) continue;
+                const px = x + xx, py = y + yy;
+                if (px < 0 || py < 0 || px >= W || py >= H) { overflow = true; continue; }
+                bmp.pixels[py * W + px] = 1;
+              }
+            }
+          }
+          if (x < 0 || y < 0 || x + w > W || y + h > H) overflow = true;
+          x += w + gapX;
+        }
+        y += lh + gapY;
+      }
+    }
+    if (y - gapY > H) overflow = true;
+    return { bmp, missing, fontMissing, overflow };
+  });
+
+  /** 一键把不在字库的排版字符加入字符集。 */
+  function addLayoutMissing() {
+    const miss = layoutResult.value.missing;
+    if (miss.length) charsetText.value = charsetText.value + miss.join('');
+  }
+  /** 整屏画面导出为全屏取模 C 数组（128×rows，无索引）。 */
+  function exportScreenCode() {
+    const r = layoutResult.value;
+    const g: GlyphResult = { char: 'screen', unicode: 0, bitmap: r.bmp, bytes: pack(r.bmp, packOpts.value), missing: false };
+    const code = generateExport([g], {
+      ...exportOptions.value, format: 'c-stm32', width: 128, height: screenRows.value,
+      withIndex: false, withExample: false, frames: undefined, arrayName: `${arrayName.value}_screen`,
+    });
+    download(`${arrayName.value}_screen.c`, code);
+  }
+  // 在线字体：排版文本变化时按需加载子集
+  watch(layoutText, (t) => {
+    const e = getFont(fontId.value);
+    if (e.kind !== 'webfont') return;
+    const uniq = Array.from(new Set(Array.from(t.replace(/\s/g, ''))));
+    Promise.all(uniq.map((c) => ensureWebfontChar(e, c))).then(() => { fontTick.value++; });
+  }, { immediate: true });
 
   // 参数变化时，若处于“全部”视图则重算
   let debounce: any = null;
@@ -440,6 +582,9 @@ export const useStudio = defineStore('studio', () => {
       arrayName: arrayName.value, hexCase: hexCase.value, sort: sortOrder.value, withExample: withExample.value,
       imageInvert: imageInvert.value, imageFit: imageFit.value, imageDither: imageDither.value,
       imageBrightness: imageBrightness.value, imageContrast: imageContrast.value, imageAutoCrop: imageAutoCrop.value,
+      screenId: screenId.value, dualColor: dualColor.value, screenMode: screenMode.value,
+      layoutText: layoutText.value, layoutWrap: layoutWrap.value, layoutX: layoutX.value, layoutY: layoutY.value,
+      layoutGapX: layoutGapX.value, layoutGapY: layoutGapY.value, layoutAlign: layoutAlign.value, layoutGuides: layoutGuides.value,
       edits: Array.from(edits.value.entries()).map(([key, px]) => ({ key, pixels: Array.from(px) })),
       frames: includeImage && framesPx <= 2_000_000
         ? imageFrames.value.map((f) => ({ name: f.name, width: f.width, height: f.height, delayMs: f.delayMs ?? 100, gray: Array.from(f.gray) }))
@@ -474,6 +619,15 @@ export const useStudio = defineStore('studio', () => {
     imageBrightness.value = o.imageBrightness ?? 0;
     imageContrast.value = o.imageContrast ?? 0;
     imageAutoCrop.value = !!o.imageAutoCrop;
+    if (['0.96', '1.3', '0.91'].includes(o.screenId)) screenId.value = o.screenId;
+    dualColor.value = !!o.dualColor;
+    screenMode.value = o.screenMode === 'layout' ? 'layout' : 'single';
+    if (typeof o.layoutText === 'string') layoutText.value = o.layoutText;
+    layoutWrap.value = o.layoutWrap !== false;
+    layoutX.value = o.layoutX ?? 0; layoutY.value = o.layoutY ?? 0;
+    layoutGapX.value = o.layoutGapX ?? 1; layoutGapY.value = o.layoutGapY ?? 2;
+    layoutAlign.value = ['left', 'center', 'right'].includes(o.layoutAlign) ? o.layoutAlign : 'left';
+    layoutGuides.value = !!o.layoutGuides;
     edits.value = new Map((o.edits ?? []).map((e: any) => [String(e.key), new Uint8Array(e.pixels)]));
     imageFrames.value = (o.frames ?? []).map((f: any) => ({ name: String(f.name), width: f.width, height: f.height, delayMs: f.delayMs ?? 100, gray: new Uint8Array(f.gray) }));
     activeIndex.value = 0;
@@ -486,7 +640,8 @@ export const useStudio = defineStore('studio', () => {
   const autoDraft = ref(hasLS && localStorage.getItem(DRAFT_ON_KEY) === '1');
   watch(autoDraft, (v) => { if (hasLS) localStorage.setItem(DRAFT_ON_KEY, v ? '1' : '0'); });
   let draftTimer: any = null;
-  watch([...paramWatch, format, withIndex, bytesPerLine, arrayName, hexCase, sortOrder, withExample], () => {
+  watch([...paramWatch, format, withIndex, bytesPerLine, arrayName, hexCase, sortOrder, withExample,
+    screenId, dualColor, screenMode, layoutText, layoutWrap, layoutX, layoutY, layoutGapX, layoutGapY, layoutAlign, layoutGuides], () => {
     if (!autoDraft.value || !hasLS) return;
     clearTimeout(draftTimer);
     draftTimer = setTimeout(() => {
@@ -512,8 +667,11 @@ export const useStudio = defineStore('studio', () => {
     undo, redo, canUndo, canRedo, shiftPixels, flipPixels,
     glyphClipboard, copyGlyph, pasteGlyph, loadBitmapAsEdit,
     allGlyphs, batchProgress, batching, refreshAll,
-    codeText, totalBytes, indexBytes, flashKB, glyphCount, exportOptions,
+    codeText, totalBytes, singleBytes, fontTotalBytes, indexBytes, flashKB, glyphCount, exportOptions,
     charState, applyPreset, download, exportBin,
+    screenId, screenRows, dualColor, screenMode,
+    layoutText, layoutWrap, layoutX, layoutY, layoutGapX, layoutGapY, layoutAlign, layoutGuides,
+    layoutResult, addLayoutMissing, exportScreenCode,
     projectJSON, importProject, exportProject, autoDraft,
   };
 });

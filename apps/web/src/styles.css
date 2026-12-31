@@ -127,6 +127,21 @@ input, select, textarea { font-family: inherit; color: inherit; }
 .realdevice-info { margin-top: 8px; text-align: center; font-family: var(--mono); font-size: 10.5px; line-height: 1.6; }
 .segmented.sm button { height: 24px; font-size: 11px; flex: 0 0 auto; padding: 0 10px; white-space: nowrap; }
 
+/* 整屏排版控制 */
+.layout-controls { display: flex; flex-direction: column; gap: 6px; margin: 2px 0 8px; }
+.layout-controls textarea {
+  width: 100%; min-height: 54px; font-size: 12px; line-height: 1.5;
+  border: 1px solid var(--line-strong); border-radius: var(--r-sm);
+  padding: 6px 8px; background: var(--bg); outline: none; resize: vertical;
+  font-family: var(--font);
+}
+.layout-controls textarea:focus { border-color: var(--accent); }
+.layout-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.layout-row .num-input { width: 52px; height: 24px; font-size: 11px; }
+.layout-row .field-label { font-size: 10.5px; }
+.layout-row .toggle .lbl { font-size: 11px; }
+.zoom-canvas { image-rendering: pixelated; display: block; margin: 0 auto; border-radius: 4px; }
+
 /* 字符集 */
 .preset-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 .chip {
@@ -157,7 +172,9 @@ input, select, textarea { font-family: inherit; color: inherit; }
 
 /* 预览 */
 .preview-panel { background: var(--bg); align-items: center; }
-.preview-toolbar { width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.preview-toolbar { width: 100%; display: flex; align-items: center; gap: 8px; row-gap: 4px; padding: 8px 12px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.preview-toolbar .field-row input[type="range"] { width: 90px; }
+.badge-meta { white-space: nowrap; background: var(--panel-2); border-radius: 10px; padding: 2px 8px; font-size: 11px; }
 .preview-toolbar.sub { padding: 4px 16px; gap: 4px; }
 .tool-divider { width: 1px; height: 16px; background: var(--line-strong); margin: 0 4px; }
 .preview-stage { flex: 1; width: 100%; display: flex; align-items: center; justify-content: center; overflow: auto; padding: 20px; background:
@@ -203,6 +220,9 @@ input, select, textarea { font-family: inherit; color: inherit; }
 .modal-mask { position: fixed; inset: 0; background: rgba(23,25,30,.32); display: flex; align-items: center; justify-content: center; z-index: 50; }
 .modal { width: min(560px, 92vw); max-height: 84vh; overflow: auto; background: var(--bg); border-radius: var(--r-md); box-shadow: 0 12px 48px rgba(0,0,0,.2); padding: 20px; }
 .modal.wide { width: min(760px, 94vw); }
+.modal.zoom-modal { width: min(820px, 94vw); }
+.modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.modal-head h3 { margin: 0; font-size: 15px; }
 .modal h3 { margin: 0 0 12px; font-size: 15px; }
 .modal textarea { width: 100%; min-height: 120px; font-family: var(--mono); font-size: 12px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); padding: 10px; }
 

@@ -1,9 +1,12 @@
 <script setup lang="ts">
+import { ref } from 'vue';
 import { PRESETS } from '@liushajishu/glyph-core';
 import { useStudio } from '../store';
 import { fontRegistry } from '../fontService';
+import SourceScanModal from './SourceScanModal.vue';
 
 const studio = useStudio();
+const scanOpen = ref(false);
 
 // 移动端点字符后直接跳预览页签
 function pick(i: number) {
@@ -14,7 +17,10 @@ function pick(i: number) {
 
 <template>
   <aside class="panel charset-panel">
-    <div class="panel-head">字符集</div>
+    <div class="panel-head">
+      <span>字符集</span>
+      <button class="btn sm" title="从 C/Python/JS 源码中扫描字符串，对比字库并清理死字" @click="scanOpen = true">源码提字</button>
+    </div>
     <div class="panel-body">
       <div class="panel-section">
         <div v-if="studio.imageMode" style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px">
@@ -55,4 +61,5 @@ function pick(i: number) {
       </div>
     </div>
   </aside>
+  <SourceScanModal v-if="scanOpen" @close="scanOpen = false" />
 </template>

@@ -15,7 +15,7 @@
 | 命令 | 作用 |
 | --- | --- |
 | `npm install` | 安装工作区依赖 |
-| `npm test` | 引擎 vitest（159 项，含字模金标准对拍） |
+| `npm test` | 引擎 vitest（285 项，含字模金标准对拍） |
 | `npm run dev` | Web 开发服务器（localhost:5173） |
 | `npm run build` | 单文件 HTML → `apps/web/dist/index.html` |
 | `npm run desktop:dev` | Tauri 桌面开发 |

@@ -235,6 +235,57 @@ input, select, textarea { font-family: inherit; color: inherit; }
 .enum-label { font-size: 10px; color: var(--muted); margin-top: 4px; line-height: 1.3; }
 @media (max-width: 760px) { .enum-grid { grid-template-columns: repeat(2, 1fr); } }
 
+/* ---------- 源码扫描提字 ---------- */
+.scan-grid .panel-section:last-child { margin-bottom: 0; }
+.scan-drop { display: flex; align-items: center; justify-content: center; border: 1.5px dashed var(--line-strong); border-radius: var(--r-sm); padding: 14px 12px; text-align: center; font-size: 12px; color: var(--muted); cursor: pointer; background: var(--panel); transition: border-color .15s, background .15s; }
+.scan-drop:hover, .scan-drop.over { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.scan-files { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.scan-x { border: none; background: none; color: inherit; cursor: pointer; font-size: 13px; line-height: 1; padding: 0 0 0 4px; }
+.scan-paste { margin-top: 8px; min-height: 92px !important; }
+.scan-opts { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+.scan-opts .select { flex: 1; height: 28px; font-size: 12px; }
+.scan-opt-name { width: 60px; flex: 0 0 60px; font-size: 11.5px; color: var(--muted); }
+.scan-perfile { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 8px; }
+.scan-cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 8px; }
+.scan-col { border: 1px solid var(--line); border-radius: 8px; padding: 8px; background: var(--panel); min-width: 0; }
+.scan-col-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; gap: 4px; }
+.scan-col-tools { display: inline-flex; gap: 2px; }
+.scan-chars { display: flex; flex-wrap: wrap; gap: 4px; max-height: 148px; overflow: auto; }
+.scan-cell { position: relative; width: 30px; height: 30px; font-size: 14px; opacity: .55; }
+.scan-cell.picked { opacity: 1; border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.scan-cell.readonly { opacity: .8; cursor: default; }
+.scan-cell.edited { border-color: #f59e0b; }
+.scan-edit-dot { position: absolute; right: 2px; top: 2px; width: 7px; height: 7px; border-radius: 50%; background: #f59e0b; box-shadow: 0 0 0 1px #fff; }
+.scan-flash { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.scan-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.scan-confirm { margin-top: 10px; border: 1px solid var(--line-strong); border-radius: 8px; padding: 10px 12px; background: var(--panel); }
+.scan-confirm.danger { border-color: #f59e0b; background: #fff7ed; }
+.scan-confirm-title { font-size: 13px; font-weight: 700; margin-bottom: 4px; }
+.scan-confirm-line { font-size: 12px; color: var(--muted); line-height: 1.5; }
+.btn.primary.danger { background: #dc2626; border-color: #dc2626; }
+.btn.primary.danger:hover { background: #b91c1c; }
+
+/* ---------- 图标库 / SVG 转点阵 ---------- */
+.icon-layout { display: grid; grid-template-columns: 1fr 230px; gap: 14px; }
+.icon-toolbar { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.icon-cats { display: flex; flex-wrap: wrap; gap: 6px; }
+.icon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 8px; max-height: 380px; overflow-y: auto; padding-right: 4px; }
+.icon-tile { display: flex; flex-direction: column; align-items: center; gap: 4px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 2px 5px; background: var(--bg); cursor: pointer; }
+.icon-tile:hover { border-color: var(--accent); }
+.icon-tile.active { border-color: var(--accent); background: var(--accent-soft); }
+.icon-tile-img { width: 32px; height: 32px; image-rendering: pixelated; display: block; }
+.icon-tile-name { font-size: 10px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.icon-detail { border-left: 1px solid var(--line); padding-left: 14px; display: flex; flex-direction: column; min-width: 0; }
+.icon-preview-box { display: flex; align-items: center; justify-content: center; min-height: 120px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); position: relative; padding: 8px; overflow: auto; }
+.icon-preview-canvas { image-rendering: pixelated; display: block; border: 1px solid var(--line-strong); flex: 0 0 auto; }
+.icon-detail-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.svg-layout { display: grid; grid-template-columns: 1fr 260px; gap: 14px; }
+.svg-paste { min-height: 220px !important; }
+.svg-opts { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
+.svg-opts .select { flex: 1; height: 28px; font-size: 12px; }
+.svg-preview-box { min-height: 150px; }
+.svg-preview-empty { position: absolute; }
+
 /* toast */
 .toast { position: fixed; bottom: 48px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 8px 16px; border-radius: 8px; font-size: 12.5px; z-index: 80; box-shadow: 0 6px 24px rgba(0,0,0,.25); }
 
@@ -311,6 +362,19 @@ input, select, textarea { font-family: inherit; color: inherit; }
   .statusbar { height: auto; flex-wrap: wrap; gap: 4px 12px; padding: 6px 12px; font-size: 10.5px; }
   .statusbar .spacer { display: none; }
   .modal { width: 94vw; padding: 16px; }
+  .modal.wide { width: 94vw; }
+  .scan-cols { grid-template-columns: 1fr; }
+  .scan-chars { max-height: 120px; }
+  .scan-cell { width: 36px; height: 36px; font-size: 16px; }
+  .scan-opts .select, .svg-opts .select { height: 38px; font-size: 16px; }
+  .scan-drop { padding: 18px 12px; font-size: 13px; }
+  .icon-layout, .svg-layout { grid-template-columns: 1fr; }
+  .icon-detail { border-left: none; padding-left: 0; border-top: 1px solid var(--line); padding-top: 12px; }
+  .icon-grid { max-height: 300px; grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); }
+  .icon-tile-img { width: 38px; height: 38px; }
+  .icon-tile { padding: 10px 2px 6px; }
+  .svg-paste { min-height: 150px !important; }
+  .scan-actions .btn, .icon-detail-actions .btn { flex: 1 1 auto; }
   .toast { bottom: calc(64px + env(safe-area-inset-bottom)); max-width: 86vw; }
 }
 

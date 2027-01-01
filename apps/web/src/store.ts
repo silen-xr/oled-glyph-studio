@@ -279,9 +279,100 @@ export const useStudio = defineStore('studio', () => {
     commitEntry(key, cur ? new Uint8Array(cur) : null);
   }
 
+  // ---------- 字符集级操作（源码提字合并 / 死字清理 / 整库替换），带快照撤销 ----------
+  /** 某字符在所有尺寸/来源下是否存在手动修点记录。 */
+  function hasEditFor(char: string): boolean {
+    const prefix = char + '|';
+    for (const k of edits.value.keys()) if (k.startsWith(prefix)) return true;
+    return false;
+  }
+  /** 单个字符在当前参数下的字节数估算（与 fontTotalBytes 口径一致）。 */
+  function charByteEstimate(ch: string): number {
+    const rotSwap = rotation.value === 90 || rotation.value === 270;
+    const w = halfWidthAscii.value && ch.codePointAt(0)! <= 0x7e ? Math.max(1, Math.round(cellW.value / 2)) : cellW.value;
+    return bytesPerGlyph(rotSwap ? cellH.value : w, rotSwap ? w : cellH.value, mode.value);
+  }
+  interface CharsetSnapshot { text: string; edits: Map<string, Uint8Array> }
+  const charsetUndo = ref<CharsetSnapshot | null>(null);
+  const canUndoCharset = computed(() => !!charsetUndo.value);
+  function snapshotCharset() {
+    charsetUndo.value = { text: charsetText.value, edits: new Map(edits.value) };
+  }
+  /** 撤销上一次字符集级操作（清理死字 / 合并 / 整库替换），含被清理字符的修点。 */
+  function undoCharsetChange(): boolean {
+    const s = charsetUndo.value;
+    if (!s) return false;
+    charsetText.value = s.text;
+    edits.value = new Map(s.edits);
+    edits.value = new Map(edits.value);
+    charsetUndo.value = null;
+    return true;
+  }
+  function dropEditsFor(del: Set<string>) {
+    const next = new Map<string, Uint8Array>();
+    for (const [k, v] of edits.value) {
+      let hit = false;
+      for (const c of del) { if (k.startsWith(c + '|')) { hit = true; break; } }
+      if (!hit) next.set(k, v);
+    }
+    edits.value = next;
+    edits.value = new Map(edits.value);
+  }
+  /** 合并新增字符到字符集末尾（按当前出现顺序，保留已有修点）。返回实际新增数量。 */
+  function mergeCharset(add: string[]): number {
+    const existing = new Set(chars.value);
+    const fresh: string[] = [];
+    for (const c of add) {
+      if (!c || /\s/.test(c) || existing.has(c)) continue;
+      existing.add(c);
+      fresh.push(c);
+    }
+    if (!fresh.length) return 0;
+    snapshotCharset();
+    charsetText.value = charsetText.value + fresh.join('');
+    return fresh.length;
+  }
+  /** 从字符集删除指定字符（死字），同时清理其手动修点（快照可撤销）。返回删除数。 */
+  function removeCharsetChars(remove: string[]): number {
+    const del = new Set(remove.filter((c) => !!c && !/\s/.test(c)));
+    if (!del.size) return 0;
+    const arr = Array.from(charsetText.value);
+    const kept = arr.filter((c) => !del.has(c));
+    const removed = arr.length - kept.length;
+    if (!removed) return 0;
+    snapshotCharset();
+    charsetText.value = kept.join('');
+    dropEditsFor(del);
+    return removed;
+  }
+  /** 用给定字符列表整体替换字符集（仅保留本次扫描结果）；被移除字符的修点一并清理（可撤销）。 */
+  function replaceCharsetWith(list: string[]): number {
+    const unique: string[] = [];
+    const keep = new Set<string>();
+    for (const c of list) {
+      if (!c || /\s/.test(c) || keep.has(c)) continue;
+      keep.add(c);
+      unique.push(c);
+    }
+    snapshotCharset();
+    const drop = new Set<string>();
+    for (const c of Array.from(charsetText.value)) if (!keep.has(c)) drop.add(c);
+    charsetText.value = unique.join('');
+    if (drop.size) dropEditsFor(drop);
+    activeIndex.value = 0;
+    return unique.length;
+  }
+  /** 针对单个位图（图标/全屏等）按当前取模参数生成 C 代码片段（无索引表）。 */
+  function exportBitmapCode(name: string, bmp: Bitmap): string {
+    const g: GlyphResult = { char: name, unicode: 0, bitmap: bmp, bytes: pack(bmp, packOpts.value), missing: false };
+    return generateExport([g], {
+      ...exportOptions.value, format: 'c-stm32', width: bmp.width, height: bmp.height,
+      withIndex: false, withExample: false, frames: undefined, arrayName: name,
+    });
+  }
+
   // 批量结果
-  const allGlyphs = ref<GlyphResult[]>([]);
-  const batchProgress = ref(1);
+  const allGlyphs = ref<GlyphResult[]>([]);  const batchProgress = ref(1);
   const batching = ref(false);
   let batchToken = 0;
 
@@ -358,11 +449,7 @@ export const useStudio = defineStore('studio', () => {
     if (imageMode.value) return imageFrames.value.length * bytesPerGlyph(displayW.value, displayH.value, mode.value);
     if (codeScope.value === 'all' && !batching.value && allGlyphs.value.length)
       return allGlyphs.value.reduce((s, g) => s + g.bytes.length, 0);
-    const rotSwap = rotation.value === 90 || rotation.value === 270;
-    return chars.value.reduce((s, ch) => {
-      const w = halfWidthAscii.value && ch.codePointAt(0)! <= 0x7e ? Math.max(1, Math.round(cellW.value / 2)) : cellW.value;
-      return s + bytesPerGlyph(rotSwap ? cellH.value : w, rotSwap ? w : cellH.value, mode.value);
-    }, 0);
+    return chars.value.reduce((s, ch) => s + charByteEstimate(ch), 0);
   });
   const indexBytes = computed(() => {
     if (!withIndex.value) return 0;
@@ -666,6 +753,8 @@ export const useStudio = defineStore('studio', () => {
     togglePixel, clearEdit, beginStroke, paintPixel, endStroke,
     undo, redo, canUndo, canRedo, shiftPixels, flipPixels,
     glyphClipboard, copyGlyph, pasteGlyph, loadBitmapAsEdit,
+    hasEditFor, charByteEstimate, charsetUndo, canUndoCharset, undoCharsetChange,
+    mergeCharset, removeCharsetChars, replaceCharsetWith, exportBitmapCode,
     allGlyphs, batchProgress, batching, refreshAll,
     codeText, totalBytes, singleBytes, fontTotalBytes, indexBytes, flashKB, glyphCount, exportOptions,
     charState, applyPreset, download, exportBin,

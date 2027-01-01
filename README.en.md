@@ -16,7 +16,7 @@ A glyph extraction (font-to-byte-array) tool for embedded OLED / LCD development
 
 1. **The preview is the data**: the preview bitmap is *reverse-decoded* from the exported bytes, not drawn independently — what you see is exactly what gets burned into Flash.
 2. **Golden-reference regression**: the public domain "中" 16×16 glyph (identical to PCtoLCD2002) is used for bit-exact regression across 4 scan modes × bit order × polarity.
-3. **Lossless round-trip**: pack → unpack restores the original exactly (159 automated tests, including zero-padding for non-multiple-of-8 sizes and a fixed-PNG image golden reference).
+3. **Lossless round-trip**: pack → unpack restores the original exactly (285 automated tests, including zero-padding for non-multiple-of-8 sizes, source scanning, SVG sanitization and a fixed-PNG image golden reference).
 4. **Reverse validation**: paste an existing C array to decode its bitmap and instantly identify the legacy extraction settings.
 5. **Manual pixel editing**: click any pixel to fix it; bytes are repacked immediately.
 
@@ -49,7 +49,13 @@ On narrow screens (≤760px) the layout switches to a single panel with bottom t
 
 ## Image extraction
 
-Besides characters and fonts, **images can be imported** (PNG/JPG/BMP/WebP, etc.) and extracted directly: grayscale → threshold binarization (adjustable, invertible) → aspect-preserving centering or stretch-to-fill → the same pack/export/pixel-edit/reverse-validation pipeline. Ideal for turning logos, icons, monochrome art or QR codes into OLED GRAM data; the preview remains "what you see is what you burn". Editing the character text or clicking "clear image" returns to character extraction.
+Besides characters and fonts, **images can be imported** (PNG/JPG/BMP/WebP/SVG, etc.) and extracted directly: grayscale → threshold binarization (adjustable, invertible) → aspect-preserving centering or stretch-to-fill → the same pack/export/pixel-edit/reverse-validation pipeline. Ideal for turning logos, icons, monochrome art or QR codes into OLED GRAM data; the preview remains "what you see is what you burn". Editing the character text or clicking "clear image" returns to character extraction.
+
+## Source scanning, icons & full-screen preview
+
+- **Scan source code** (Charset panel → "源码提字"): scans C/C++/Arduino/Python/JS/TS/TXT sources, strips comments while keeping `//`, `/*`, `#` and escaped quotes inside string literals intact; shows added / existing / unused (dead) characters side by side (dead characters with manual pixel edits are flagged), estimates Flash delta, and supports merge, cleanup, replace-with-scan and undo.
+- **Icon library & SVG to bitmap** (top bar → "图标库"): 39 built-in 16×16 1-bit embedded icons across 5 categories (power, connectivity, environment, system, navigation/media) with search and crisp centering or nearest-neighbor scaling into the canvas, plus copy-as-C-array; SVG files or pasted SVG code are rasterized off-DOM through Canvas (fit mode, padding, threshold, invert, stroke thickening).
+- **Device preview**: simulated 0.96 / 1.3 / 0.91-inch OLED panels with single-glyph and full-screen layout modes and yellow/blue dual-color zones, always decoded from the exported bytes.
 
 ## Development
 

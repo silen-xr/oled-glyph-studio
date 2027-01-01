@@ -1,6 +1,6 @@
 {
   "name": "@liushajishu/glyph-core",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Zero-DOM OLED/LCD glyph extraction engine: 4 scan modes × bit order × polarity, lossless round-trip, bitmap & outline fonts, image binarization",
   "keywords": [
     "oled",

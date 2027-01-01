@@ -1,6 +1,6 @@
 {
   "name": "oled-glyph-studio",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "license": "MIT",
   "private": true,
   "description": "OLED 取模台 · 流沙技术 — 三端同构的字模取模工具",

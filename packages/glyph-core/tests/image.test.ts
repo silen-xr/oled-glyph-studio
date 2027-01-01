@@ -71,4 +71,48 @@ describe('imageToBitmap', () => {
       expect(Array.from(back.pixels)).toEqual(Array.from(b.pixels));
     }
   });
+
+  it('pad：内容缩进内边距区域并保持居中', () => {
+    // 16x16 全黑 → pad=4 后只有中央 8x8 点亮
+    const g = new Uint8Array(16 * 16).fill(0);
+    const b = imageToBitmap(g, 16, 16, { targetW: 16, targetH: 16, pad: 4 });
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const want = x >= 4 && x < 12 && y >= 4 && y < 12 ? 1 : 0;
+      expect(b.pixels[y * 16 + x]).toBe(want);
+    }
+    // 默认 pad=0 与旧行为一致（全点亮）
+    const b0 = imageToBitmap(g, 16, 16, { targetW: 16, targetH: 16 });
+    expect(b0.pixels.every((v) => v === 1)).toBe(true);
+  });
+
+  it('pad 超界被钳制，不会产生空画布', () => {
+    const g = new Uint8Array([0, 255, 255, 255]);
+    const b = imageToBitmap(g, 2, 2, { targetW: 4, targetH: 4, pad: 99 });
+    expect(b.pixels.some((v) => v === 1)).toBe(true);
+  });
+
+  it('dilate：单个墨点膨胀为 3x3（默认 0 不变）', () => {
+    const g = new Uint8Array(8 * 8).fill(255);
+    g[3 * 8 + 3] = 0; // 仅 (3,3) 为黑
+    const b0 = imageToBitmap(g, 8, 8, { targetW: 8, targetH: 8 });
+    expect(b0.pixels.filter((v) => v).length).toBe(1);
+    const b1 = imageToBitmap(g, 8, 8, { targetW: 8, targetH: 8, dilate: 1 });
+    expect(b1.pixels.filter((v) => v).length).toBe(9);
+    for (let y = 2; y <= 4; y++) for (let x = 2; x <= 4; x++) expect(b1.pixels[y * 8 + x]).toBe(1);
+    // dilate 后再 invert：线加粗后整体反色
+    const b2 = imageToBitmap(g, 8, 8, { targetW: 8, targetH: 8, dilate: 1, invert: true });
+    expect(b2.pixels.filter((v) => v).length).toBe(64 - 9);
+  });
+
+  it('dilate 对细线有效：阈值保留的墨迹可继续加粗', () => {
+    // 32x32 白底，一条 1px 黑竖线在 x=15
+    const g = new Uint8Array(32 * 32).fill(255);
+    for (let y = 0; y < 32; y++) g[y * 32 + 15] = 0;
+    const base = { targetW: 12, targetH: 12, threshold: 0.25 };
+    const thin = imageToBitmap(g, 32, 32, base);
+    const thick = imageToBitmap(g, 32, 32, { ...base, dilate: 1 });
+    const count = (b: { pixels: Uint8Array }) => b.pixels.filter((v) => v).length;
+    expect(count(thin)).toBeGreaterThan(0);
+    expect(count(thick)).toBeGreaterThan(count(thin));
+  });
 });

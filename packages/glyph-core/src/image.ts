@@ -40,6 +40,10 @@ export interface ImageToBitmapOptions {
   contrast?: number;
   /** 自动裁剪四周近白边（灰度 > 248 视为白边），默认 false。 */
   autoCrop?: boolean;
+  /** 目标画布内边距（像素）：内容适配到 (targetW-2*pad)×(targetH-2*pad) 区域并居中。默认 0。 */
+  pad?: number;
+  /** 墨迹加粗：二值化后做 N 次 8 邻域膨胀（细线条 SVG 小尺寸防丢线），范围 0–3，默认 0。 */
+  dilate?: number;
 }
 
 /** 盒式（面积平均）采样源灰度区间 [a,b)，至少覆盖 1 像素。 */
@@ -115,14 +119,21 @@ export function imageToBitmap(
   }
   src = adjustGray(src, opts.brightness ?? 0, opts.contrast ?? 0);
 
+  // 内边距（默认 0：与历史布局逐位一致）
+  const maxPad = Math.max(0, Math.floor((Math.min(targetW, targetH) - 1) / 2));
+  const pad = Math.min(maxPad, Math.max(0, Math.round(opts.pad ?? 0)));
+  const innerW = targetW - pad * 2;
+  const innerH = targetH - pad * 2;
+
   let offX = 0, offY = 0, invX: number, invY: number;
   if (fit === 'stretch') {
-    invX = sw / targetW; invY = sh / targetH;
+    invX = sw / innerW; invY = sh / innerH;
+    offX = pad; offY = pad;
   } else {
-    const s = fit === 'cover' ? Math.max(targetW / sw, targetH / sh) : Math.min(targetW / sw, targetH / sh);
+    const s = fit === 'cover' ? Math.max(innerW / sw, innerH / sh) : Math.min(innerW / sw, innerH / sh);
     invX = 1 / s; invY = 1 / s;
-    offX = (targetW - sw * s) / 2;
-    offY = (targetH - sh * s) / 2;
+    offX = pad + (innerW - sw * s) / 2;
+    offY = pad + (innerH - sh * s) / 2;
   }
 
   // 目标分辨率暗度场（0=白,1=黑），留白区域视为白底
@@ -166,6 +177,28 @@ export function imageToBitmap(
           const nx = x + dx, ny = y + dy;
           if (nx >= 0 && nx < targetW && ny < targetH) dark[ny * targetW + nx] += err * wgt;
         }
+      }
+    }
+  }
+  // 墨迹加粗（细线条 SVG 小尺寸下防丢线）；默认 0：不改变历史输出
+  const dilateN = Math.min(3, Math.max(0, Math.round(opts.dilate ?? 0)));
+  for (let k = 0; k < dilateN; k++) {
+    const prev = lit.slice();
+    for (let y = 0; y < targetH; y++) {
+      for (let x = 0; x < targetW; x++) {
+        const i = y * targetW + x;
+        if (prev[i]) continue;
+        let hit = 0;
+        for (let dy = -1; dy <= 1 && !hit; dy++) {
+          const ny = y + dy;
+          if (ny < 0 || ny >= targetH) continue;
+          for (let dx = -1; dx <= 1; dx++) {
+            const nx = x + dx;
+            if (nx < 0 || nx >= targetW) continue;
+            if (prev[ny * targetW + nx]) { hit = 1; break; }
+          }
+        }
+        if (hit) lit[i] = 1;
       }
     }
   }

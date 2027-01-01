@@ -4,6 +4,7 @@ import { useStudio } from '../store';
 import { fontRegistry, importFontFile } from '../fontService';
 import { loadImageFile } from '../imageService';
 import { isDesktop, loadSystemFonts, openExternal, saveTextNative } from '../desktopBridge';
+import IconLibraryModal from './IconLibraryModal.vue';
 
 const HELP_URL = 'https://my.feishu.cn/docx/BePBdULhUolKCrxTzjJcefqtnnh';
 
@@ -16,6 +17,7 @@ const desktop = isDesktop();
 const loadingFonts = ref(false);
 const fontInput = ref<HTMLInputElement | null>(null);
 const imageInput = ref<HTMLInputElement | null>(null);
+const iconLibOpen = ref(false);
 
 async function onImagePick(e: Event) {
   const files = Array.from((e.target as HTMLInputElement).files ?? []);
@@ -79,12 +81,14 @@ async function loadSysFonts() {
       <select class="select" v-model="studio.fontId" style="max-width:220px">
         <option v-for="f in fontRegistry" :key="f.id" :value="f.id">{{ f.name }}</option>
       </select>
+      <button class="btn" title="内置 1-bit 图标库与 SVG 转点阵" @click="iconLibOpen = true">图标库</button>
       <button class="btn" @click="imageInput?.click()">导入图片</button>
-      <input ref="imageInput" type="file" accept="image/*,.gif" multiple hidden @change="onImagePick" />
+      <input ref="imageInput" type="file" accept="image/*,.gif,.svg" multiple hidden @change="onImagePick" />
       <button class="btn" @click="fontInput?.click()">导入字体</button>
       <input ref="fontInput" type="file" accept=".ttf,.otf,.ttc,.woff" hidden @change="onFontPick" />
       <button v-if="desktop" class="btn" :disabled="loadingFonts" @click="loadSysFonts">{{ loadingFonts ? '加载中…' : '系统字体' }}</button>
       <button class="btn primary" @click="exportCode">导出字库</button>
     </div>
   </header>
+  <IconLibraryModal v-if="iconLibOpen" @close="iconLibOpen = false" />
 </template>

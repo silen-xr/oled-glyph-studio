@@ -9,6 +9,9 @@ export * from './export.js';
 export * from './image.js';
 export * from './transform.js';
 export * from './gif.js';
+export * from './sourceScan.js';
+export * from './svg.js';
+export * from './icons.js';
 
 import { pack } from './pack.js';
 import { renderGlyph, type FontSource, type GlyphLayoutOptions } from './layout.js';
